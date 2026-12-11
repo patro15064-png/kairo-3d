@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KAIRO 3D — Interactive Architecture &amp; Chaos Visualizer</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <style>
+    :root {
+      --bg-base: #07080c;
+      --bg-panel: rgba(13, 15, 22, 0.90);
+      --bg-card: rgba(20, 23, 34, 0.62);
+      --bg-hover: rgba(30, 35, 50, 0.78);
+      --border: rgba(148, 163, 184, 0.10);
+      --border-strong: rgba(148, 163, 184, 0.20);
+      --text-primary: #f4f4f5;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #f4f4f5;
+      --accent-dark: #09090b;
+
+      --green: #4ade80;
+      --green-tint: rgba(74, 222, 128, 0.09);
+      --green-border: rgba(74, 222, 128, 0.22);
+
+      --amber: #f59e0b;
+      --amber-tint: rgba(245, 158, 11, 0.10);
+      --amber-border: rgba(245, 158, 11, 0.24);
+
+      --red: #f87171;
+      --red-tint: rgba(248, 113, 113, 0.11);
+      --red-border: rgba(248, 113, 113, 0.26);
+
+      --panel-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-base);
+      color: var(--text-primary);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.18); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.32); }
+
+    /* Top Navigation Bar */
+    header {
+      height: 54px;
+      background: #0a0c12;
+      border-bottom: 0.5px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      z-index: 30;
+      gap: 10px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo-svg { width: 26px; height: 26px; flex-shrink: 0; }
+    .brand-text { display: flex; align-items: baseline; gap: 6px; }
+    .brand-text h1 { font-size: 13.5px; font-weight: 600; letter-spacing: 0.22em; color: var(--text-primary); white-space: nowrap; }
+    .brand-text h1 span { color: var(--text-muted); font-weight: 400; letter-spacing: 0.12em; }
+
+    /* Panel Toggle Icon Buttons */
+    .panel-toggles {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      background: rgba(18, 21, 31, 0.85);
+      border: 0.5px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+    }
+
+    .icon-toggle-btn {
+      width: 28px;
+      height: 26px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--text-muted);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease, transform 0.15s ease;
+    }
+
+    .icon-toggle-btn:hover {
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .icon-toggle-btn:active {
+      transform: scale(0.93);
+    }
+
+    .icon-toggle-btn.active {
+      background: #1e2334;
+      color: var(--text-primary);
+      box-shadow: inset 0 0 0 0.5px rgba(148, 163, 184, 0.22);
+    }
+
+    .presets {
+      display: flex;
+      align-items: center;
+      background: rgba(18, 21, 31, 0.85);
+      border: 0.5px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 3px;
+    }
+
+    .preset-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .preset-btn:hover { color: var(--text-primary); background: rgba(255,255,255,0.04); }
+    .preset-btn.active { background: #1e2334; color: var(--text-primary); box-shadow: inset 0 0 0 0.5px rgba(148, 163, 184, 0.22); }
+
+    .actions { display: flex; align-items: center; gap: 6px; }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-card);
+      border: 0.5px solid var(--border);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+    .btn.active-btn {
+      background: #1e2334;
+      border-color: rgba(147, 197, 253, 0.35);
+      color: #93c5fd;
+    }
+
+    /* Minimised Icon-Only Customize Button */
+    .btn-icon-only {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      justify-content: center;
+    }
+
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-dark); font-weight: 600; }
+    .btn-primary:hover { background: #e4e4e7; border-color: #e4e4e7; }
+
+    .btn-danger {
+      background: var(--red-tint);
+      border-color: var(--red-border);
+      color: #fca5a5;
+    }
+    .btn-danger:hover { background: #991b1b; color: #ffffff; border-color: #b91c1c; }
+
+    /* Single Animated 3D / 2D Toggle Switch Button */
+    .view-switch-toggle {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      background: rgba(18, 21, 31, 0.88);
+      border: 0.5px solid var(--border);
+      border-radius: 6px;
+      padding: 2px;
+      height: 28px;
+      cursor: pointer;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .view-switch-toggle:hover {
+      border-color: var(--border-strong);
+    }
+
+    .view-switch-thumb {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 34px;
+      height: 22px;
+      background: #1e2334;
+      border-radius: 4px;
+      box-shadow: inset 0 0 0 0.5px rgba(148, 163, 184, 0.25);
+      transition: transform 0.24s var(--panel-ease);
+      pointer-events: none;
+    }
+
+    .view-switch-toggle.is-2d .view-switch-thumb {
+      transform: translateX(34px);
+    }
+
+    .view-switch-opt {
+      position: relative;
+      z-index: 1;
+      width: 34px;
+      text-align: center;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: color 0.2s ease;
+      pointer-events: none;
+    }
+
+    .view-switch-toggle:not(.is-2d) .view-switch-opt[data-mode="3d"],
+    .view-switch-toggle.is-2d .view-switch-opt[data-mode="2d"] {
+      color: var(--text-primary);
+    }
+
+    .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); }
+    .status-dot.connected { background: var(--green); }
+
+    .dropdown { position: relative; }
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 165px;
+      background: #121520;
+      border: 0.5px solid var(--border-strong);
+      border-radius: 7px;
+      padding: 4px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.65);
+      display: none;
+      z-index: 50;
+    }
+    .dropdown-menu.open { display: block; }
+    .dropdown-item {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-size: 12px;
+      padding: 7px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+    }
+    .dropdown-item:hover { background: var(--bg-hover); }
+
+    /* Cube Customization Popover Menu */
+    .customizer-popover {
+      position: absolute;
+      top: 64px;
+      right: 16px;
+      width: 300px;
+      max-height: calc(100vh - 82px);
+      overflow-y: auto;
+      background: rgba(13, 15, 22, 0.94);
+      border: 0.5px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 12px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(18px);
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      opacity: 0;
+      transform: translateY(-8px) scale(0.98);
+      pointer-events: none;
+      transition: opacity 0.2s var(--panel-ease), transform 0.22s var(--panel-ease);
+    }
+
+    .customizer-popover.open {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .cust-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 0.5px solid var(--border);
+      padding-bottom: 7px;
+    }
+    .cust-header h3 { font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+
+    .mat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
+
+    .mat-btn {
+      background: var(--bg-card);
+      border: 0.5px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .mat-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
+    .mat-btn.active {
+      background: #1e2334;
+      border-color: rgba(147, 197, 253, 0.38);
+      color: #f8fafc;
+    }
+    .mat-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+    .cust-section {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      background: rgba(20, 23, 34, 0.45);
+      border: 0.5px solid var(--border);
+      border-radius: 8px;
+      padding: 9px;
+    }
+    .cust-section-title {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+
+    .cust-slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .cust-slider-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+    .cust-slider-top span:last-child {
+      font-family: var(--font-mono);
+      color: #cbd5e1;
+      font-size: 10.5px;
+    }
+
+    /* Workspace */
+    .workspace { flex: 1; position: relative; display: flex; overflow: hidden; }
+
+    @keyframes slideInLeftPanel {
+      0% {
+        opacity: 0;
+        transform: translateX(-100%);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes slideInRightPanel {
+      0% {
+        opacity: 0;
+        transform: translateX(100%);
+      }
+      100% {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    .left-panel.panel-intro {
+      animation: slideInLeftPanel 0.62s var(--panel-ease) both;
+    }
+
+    .right-panel.panel-intro {
+      animation: slideInRightPanel 0.62s var(--panel-ease) 0.06s both;
+    }
+
+    /* Left Resizable & Smoothly Animated Panel */
+    .left-panel {
+      width: 288px;
+      min-width: 220px;
+      max-width: 560px;
+      background: var(--bg-panel);
+      border-right: 0.5px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 20;
+      backdrop-filter: blur(14px);
+      position: relative;
+      flex-shrink: 0;
+      overflow: hidden;
+      opacity: 1;
+      transition:
+        width 0.32s var(--panel-ease),
+        min-width 0.32s var(--panel-ease),
+        opacity 0.22s ease,
+        border-color 0.22s ease;
+    }
+    .left-panel.collapsed {
+      width: 0 !important;
+      min-width: 0 !important;
+      opacity: 0;
+      border-right-color: transparent;
+      pointer-events: none;
+    }
+
+    .panel-inner {
+      width: 100%;
+      min-width: 220px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .right-panel-inner {
+      width: 100%;
+      min-width: 240px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .left-panel.is-resizing,
+    .right-panel.is-resizing {
+      transition: none !important;
+    }
+
+    /* Resizer Handle */
+    .resizer-handle {
+      width: 4px;
+      cursor: col-resize;
+      background: transparent;
+      z-index: 28;
+      flex-shrink: 0;
+      position: relative;
+      transition: background 0.15s ease, width 0.25s var(--panel-ease), opacity 0.2s ease;
+    }
+    .resizer-handle::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 1.5px;
+      height: 26px;
+      border-radius: 2px;
+      background: rgba(148, 163, 184, 0.25);
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+    .resizer-handle:hover,
+    .resizer-handle.resizing {
+      background: rgba(148, 163, 184, 0.12);
+    }
+    .resizer-handle:hover::after,
+    .resizer-handle.resizing::after {
+      opacity: 1;
+    }
+    .resizer-handle.hidden {
+      width: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .tabs {
+      display: flex;
+      padding: 6px 10px 0;
+      gap: 6px;
+      border-bottom: 0.5px solid var(--border);
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      border: none;
+      border-bottom: 1.5px solid transparent;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 7px 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: color 0.15s ease, border-color 0.2s ease;
+    }
+    .tab-btn.active { color: var(--text-primary); border-bottom-color: var(--text-primary); }
+
+    .badge { background: rgba(148, 163, 184, 0.12); color: var(--text-secondary); font-size: 10px; padding: 1px 6px; border-radius: 10px; }
+
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      animation: tabFadeIn 0.24s var(--panel-ease);
+    }
+
+    @keyframes tabFadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .code-viewer {
+      background: rgba(8, 10, 15, 0.72);
+      border: 0.5px solid var(--border);
+      border-radius: 7px;
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      user-select: text;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .search-input {
+      width: 100%;
+      background: rgba(8, 10, 15, 0.75);
+      border: 0.5px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      color: var(--text-primary);
+      font-size: 11.5px;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--border-strong); }
+
+    .warning-box {
+      background: var(--amber-tint);
+      border: 0.5px solid var(--amber-border);
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-size: 11px;
+      color: #fcd34d;
+      line-height: 1.4;
+    }
+
+    .node-list-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-card);
+      border: 0.5px solid var(--border);
+      border-radius: 7px;
+      padding: 7px 9px;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .node-list-item:hover { background: var(--bg-hover); border-color: var(--border-strong); transform: translateX(2px); }
+    .node-list-item.selected { border-color: rgba(148, 163, 184, 0.35); background: rgba(30, 35, 50, 0.85); }
+
+    .node-item-info { display: flex; flex-direction: column; gap: 1px; }
+    .node-item-title { font-size: 11.5px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+    .node-swatch { width: 7px; height: 7px; border-radius: 50%; background: var(--node-color, #93c5fd); flex-shrink: 0; }
+    .node-item-sub { font-size: 10px; color: var(--text-muted); padding-left: 14px; }
+
+    .latency-pill {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--green-tint);
+      color: #86efac;
+      border: 0.5px solid var(--green-border);
+    }
+    .latency-pill.warn { background: var(--amber-tint); color: #fcd34d; border-color: var(--amber-border); }
+    .latency-pill.crit { background: var(--red-tint); color: #fca5a5; border-color: var(--red-border); }
+
+    /* Center Viewport */
+    .viewport {
+      flex: 1;
+      min-width: 120px;
+      position: relative;
+      background: radial-gradient(circle at 50% 42%, #111521 0%, #06070a 74%);
+      overflow: hidden;
+    }
+
+    #three-container, #svg-container { width: 100%; height: 100%; position: absolute; inset: 0; }
+    #svg-container {
+      display: none;
+      opacity: 1;
+      transition: opacity 0.24s ease;
+    }
+
+    @keyframes svgNodePopIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.68) translateY(8px);
+      }
+      70% {
+        opacity: 1;
+        transform: scale(1.04) translateY(-1px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .svg-node-group {
+      transform-box: fill-box;
+      transform-origin: center center;
+      animation: svgNodePopIn 0.42s var(--panel-ease) backwards;
+    }
+
+    .svg-node-group.no-pop {
+      animation: none;
+      opacity: 1;
+    }
+
+    .svg-node-card {
+      transition: stroke-opacity 0.2s ease, fill 0.2s ease, transform 0.2s ease;
+    }
+
+    .svg-node-group:hover .svg-node-card {
+      fill: rgba(24, 34, 56, 0.86);
+      stroke-opacity: 1;
+    }
+
+    .canvas-hint {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(13, 15, 22, 0.82);
+      border: 0.5px solid var(--border);
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      pointer-events: none;
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+    }
+
+    /* Floating Simulation Control Dock */
+    .sim-dock {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(620px, calc(100% - 32px));
+      background: rgba(13, 15, 22, 0.84);
+      border: 0.5px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 10px 14px;
+      backdrop-filter: blur(16px);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 20;
+    }
+
+    .sim-top { display: flex; align-items: center; gap: 12px; }
+
+    .play-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 7px;
+      border: 0.5px solid var(--border-strong);
+      background: #1a1e2e;
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .play-btn:hover { background: #252b40; }
+
+    .slider-group { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+    .slider-header { display: flex; justify-content: space-between; font-size: 11.5px; }
+
+    input[type="range"] { width: 100%; accent-color: #93c5fd; cursor: pointer; height: 3.5px; }
+
+    .sim-metrics {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 0.5px solid var(--border);
+      padding-top: 7px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .metric-val { font-family: var(--font-mono); font-weight: 600; color: #93c5fd; }
+    .metric-val.ok { color: #86efac; }
+    .metric-val.crit { color: #fca5a5; }
+
+    /* Right Resizable & Smoothly Animated Panel */
+    .right-panel {
+      width: 310px;
+      min-width: 240px;
+      max-width: 560px;
+      background: var(--bg-panel);
+      border-left: 0.5px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 12px;
+      backdrop-filter: blur(14px);
+      z-index: 20;
+      flex-shrink: 0;
+      opacity: 1;
+      transition:
+        width 0.32s var(--panel-ease),
+        min-width 0.32s var(--panel-ease),
+        padding 0.32s var(--panel-ease),
+        opacity 0.22s ease,
+        border-color 0.22s ease;
+    }
+
+    .right-panel.collapsed {
+      width: 0 !important;
+      min-width: 0 !important;
+      padding-left: 0;
+      padding-right: 0;
+      opacity: 0;
+      border-left-color: transparent;
+      pointer-events: none;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 0.5px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      backdrop-filter: blur(10px);
+    }
+
+    .card-title { font-size: 11.5px; font-weight: 600; color: var(--text-primary); display: flex; align-items: center; justify-content: space-between; }
+
+    .inspector-glass-preview {
+      height: 68px;
+      border-radius: 6px;
+      background: rgba(18, 24, 38, 0.65);
+      border: 0.5px solid rgba(148, 163, 184, 0.16);
+      display: grid;
+      place-items: center;
+      backdrop-filter: blur(12px);
+    }
+
+    .kv-row { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-secondary); }
+    .kv-row strong { color: var(--text-primary); font-weight: 600; font-family: var(--font-mono); font-size: 11px; }
+
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; font-size: 11.5px; color: var(--text-secondary); }
+
+    .switch { position: relative; width: 36px; height: 18px; display: inline-block; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider-round {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #1e2334;
+      border-radius: 18px;
+      transition: 0.2s;
+    }
+    .slider-round:before {
+      position: absolute;
+      content: "";
+      height: 12px;
+      width: 12px;
+      left: 3px;
+      bottom: 3px;
+      background: #cbd5e1;
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    input:checked + .slider-round { background: #60a5fa; }
+    input:checked + .slider-round:before { background: #ffffff; transform: translateX(18px); }
+    input:checked + .slider-round.danger { background: #ef4444; }
+    input:checked + .slider-round.danger:before { background: #ffffff; }
+
+    .diff-box {
+      background: rgba(8, 10, 15, 0.72);
+      border: 0.5px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      line-height: 1.45;
+      overflow-x: auto;
+    }
+    .diff-del { color: #fca5a5; background: rgba(248, 113, 113, 0.10); display: block; padding: 1px 4px; }
+    .diff-add { color: #86efac; background: rgba(74, 222, 128, 0.08); display: block; padding: 1px 4px; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 6, 10, 0.8);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 540px;
+      background: #10131c;
+      border: 0.5px solid var(--border-strong);
+      border-radius: 10px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      will-change: transform, opacity;
+    }
+
+    .modal-header { padding: 12px 16px; border-bottom: 0.5px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .modal-header h2 { font-size: 14px; font-weight: 600; }
+    .modal-body { padding: 16px; display: flex; flex-direction: column; gap: 11px; }
+    .modal-footer { padding: 10px 16px; border-top: 0.5px solid var(--border); display: flex; justify-content: flex-end; gap: 8px; }
+
+    textarea, select, input[type="text"], input[type="password"] {
+      width: 100%;
+      background: #080a0f;
+      border: 0.5px solid var(--border);
+      border-radius: 7px;
+      padding: 9px;
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      outline: none;
+    }
+    textarea { font-family: var(--font-mono); resize: vertical; min-height: 140px; }
+    textarea:focus, select:focus, input:focus { border-color: var(--border-strong); }
+
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 8, 12, 0.82);
+      backdrop-filter: blur(6px);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 150;
+    }
+    .loading-overlay.open { display: flex; }
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 2px solid rgba(148, 163, 184, 0.2);
+      border-top-color: #93c5fd;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .toast-container { position: fixed; top: 64px; right: 20px; display: flex; flex-direction: column; gap: 7px; z-index: 200; }
+    .toast {
+      background: #141824;
+      border: 0.5px solid var(--border-strong);
+      border-left: 2px solid #93c5fd;
+      color: var(--text-primary);
+      padding: 9px 13px;
+      border-radius: 7px;
+      font-size: 12px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.65);
+      will-change: transform, opacity;
+    }
+    .toast.error { border-left-color: var(--red); }
+    .toast.success { border-left-color: var(--green); }
+
+    /* Dark Pill Label */
+    .node-label-3d {
+      position: absolute;
+      transform: translate(-50%, -50%) scale(1);
+      transform-origin: center center;
+      background: rgba(9, 11, 17, 0.84);
+      border: 0.5px solid rgba(148, 163, 184, 0.12);
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.65), 0 0 10px var(--node-glow, rgba(139, 174, 217, 0.12));
+      color: #cbd5e1;
+      font-size: 10.5px;
+      font-weight: 500;
+      padding: 3px 11px;
+      border-radius: 999px;
+      pointer-events: none;
+      white-space: nowrap;
+      backdrop-filter: blur(8px);
+      will-change: transform, opacity, left, top;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+    }
+    .node-label-3d.selected {
+      border-color: rgba(186, 214, 247, 0.36);
+      color: #f8fafc;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.75), 0 0 14px var(--node-glow, rgba(139, 174, 217, 0.22));
+    }
+    .node-label-3d.warn {
+      border-color: rgba(245, 158, 11, 0.38);
+      color: #fde68a;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7), 0 0 12px rgba(245, 158, 11, 0.18);
+    }
+    .node-label-3d.crashed {
+      border-color: rgba(248, 113, 113, 0.42);
+      color: #fca5a5;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7), 0 0 14px rgba(248, 113, 113, 0.22);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. TOP NAVIGATION BAR -->
+  <header>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <a href="index.html" class="brand" style="text-decoration:none; color:inherit;" title="Back to Landing Portal">
+        <svg class="logo-svg" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M44 10 L14 27 L14 73 L44 90 L44 76 L26 65.5 L26 34.5 L44 24 Z" fill="#e4e4e7"/>
+          <path d="M56 10 L86 27 L86 73 L56 90 L56 76 L74 65.5 L74 34.5 L56 24 Z" fill="#e4e4e7"/>
+          <path d="M22 33 L38 42 L35 48 L19 39 Z" fill="#e4e4e7"/>
+          <path d="M78 33 L62 42 L65 48 L81 39 Z" fill="#e4e4e7"/>
+          <polygon points="50,33 65,41.5 65,58.5 50,67 35,58.5 35,41.5" fill="#e4e4e7"/>
+          <polygon points="50,41 59,46 59,56 50,61 41,56 41,46" fill="#52525b"/>
+          <path d="M40 45 L50 50.5 L60 45 L60 50 L52.5 54 L52.5 63 L47.5 63 L47.5 54 L40 50 Z" fill="#09090b"/>
+        </svg>
+        <div class="brand-text">
+          <h1>KAIRO <span>3D</span></h1>
+        </div>
+      </a>
+
+      <!-- Left & Right Panel Icon Toggles -->
+      <div class="panel-toggles" title="Toggle Workspace Panels">
+        <button class="icon-toggle-btn active" id="btn-toggle-left" title="Toggle Source &amp; Inventory Panel">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <line x1="9" y1="3" x2="9" y2="21"/>
+          </svg>
+        </button>
+        <button class="icon-toggle-btn active" id="btn-toggle-right" title="Toggle Inspector &amp; Chaos Panel">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2"/>
+            <line x1="15" y1="3" x2="15" y2="21"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="presets" id="preset-switcher">
+      <button class="preset-btn active" data-preset="upi">UPI Payment Gateway</button>
+      <button class="preset-btn" data-preset="ratelimiter">Distributed Rate Limiter</button>
+      <button class="preset-btn" data-preset="scheduler">OS Process Scheduler</button>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="btn-open-input">+ Paste Code / Repo</button>
+
+      <!-- Minimised Icon-Only Cube Customization Menu Button -->
+      <button class="btn btn-icon-only" id="btn-toggle-customizer" title="Customize 3D Cube Material, Glow &amp; Size">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/>
+          <line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/>
+          <line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/>
+          <line x1="17" y1="16" x2="23" y2="16"/>
+        </svg>
+      </button>
+
+      <!-- Single Toggle Switch for 3D / 2D View -->
+      <button class="view-switch-toggle" id="btn-view-toggle" title="Toggle between 3D and 2D View" aria-label="Toggle 3D / 2D View">
+        <span class="view-switch-thumb"></span>
+        <span class="view-switch-opt" data-mode="3d">3D</span>
+        <span class="view-switch-opt" data-mode="2d">2D</span>
+      </button>
+
+      <button class="btn" id="btn-share">Share</button>
+
+      <div class="dropdown">
+        <button class="btn" id="btn-export">Export ▾</button>
+        <div class="dropdown-menu" id="export-menu">
+          <button class="dropdown-item" data-export="json"><span>.kairo.json</span><span>JSON</span></button>
+          <button class="dropdown-item" data-export="mermaid"><span>Mermaid</span><span>.md</span></button>
+          <button class="dropdown-item" data-export="png"><span>PNG Snapshot</span><span>.png</span></button>
+        </div>
+      </div>
+
+      <button class="btn" id="btn-open-byok">
+        <span class="status-dot" id="api-status-dot"></span>
+        API Key
+      </button>
+    </div>
+  </header>
+
+  <!-- CUBE CUSTOMIZATION POPOVER MENU -->
+  <div class="customizer-popover" id="customizer-popover">
+    <div class="cust-header">
+      <h3>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#93c5fd" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+          <polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/>
+        </svg>
+        Cube Appearance Studio
+      </h3>
+      <button class="btn" style="padding:2px 6px;" id="btn-close-customizer">✕</button>
+    </div>
+
+    <!-- Material Presets -->
+    <div class="cust-section">
+      <div class="cust-section-title">Surface Material</div>
+      <div class="mat-grid" id="material-preset-grid">
+        <button class="mat-btn active" data-mat="matte-glass">
+          <span class="mat-dot" style="background:linear-gradient(135deg,#93c5fd,#1e293b);"></span>
+          Matte Glass
+        </button>
+        <button class="mat-btn" data-mat="obsidian">
+          <span class="mat-dot" style="background:linear-gradient(135deg,#334155,#090d16);"></span>
+          Obsidian Satin
+        </button>
+        <button class="mat-btn" data-mat="crystal">
+          <span class="mat-dot" style="background:linear-gradient(135deg,#e0f2fe,#38bdf8);"></span>
+          Crystal Clear
+        </button>
+        <button class="mat-btn" data-mat="alloy">
+          <span class="mat-dot" style="background:linear-gradient(135deg,#cbd5e1,#475569);"></span>
+          Brushed Alloy
+        </button>
+      </div>
+
+      <div class="cust-slider-row">
+        <div class="cust-slider-top"><span>Surface Roughness (Matte)</span><span id="val-roughness">0.48</span></div>
+        <input type="range" id="slider-roughness" min="0.05" max="1.0" step="0.02" value="0.48" />
+      </div>
+
+      <div class="cust-slider-row">
+        <div class="cust-slider-top"><span>Glass Pane Opacity</span><span id="val-opacity">0.24</span></div>
+        <input type="range" id="slider-opacity" min="0.05" max="0.95" step="0.02" value="0.24" />
+      </div>
+    </div>
+
+    <!-- Geometry & Dimensions -->
+    <div class="cust-section">
+      <div class="cust-section-title">Box Dimensions</div>
+      <div class="cust-slider-row">
+        <div class="cust-slider-top"><span>Cube Size (Scale)</span><span id="val-scale">1.00x</span></div>
+        <input type="range" id="slider-scale" min="0.60" max="1.50" step="0.05" value="1.00" />
+      </div>
+
+      <div class="cust-slider-row">
+        <div class="cust-slider-top"><span>Box Height</span><span id="val-height">1.00x</span></div>
+        <input type="range" id="slider-height" min="0.50" max="1.60" step="0.05" value="1.00" />
+      </div>
+    </div>
+
+    <!-- Glow & Illumination -->
+    <div class="cust-section">
+      <div class="cust-section-title">Glow &amp; Surrounding Light</div>
+      <div class="cust-slider-row">
+        <div class="cust-slider-top"><span>Frame Glow Intensity</span><span id="val-emissive">0.36</span></div>
+        <input type="range" id="slider-emissive" min="0.00" max="1.20" step="0.02" value="0.36" />
+      </div>
+
+      <div class="cust-slider-row">
+        <div class="cust-slider-top"><span>Surrounding Light Spread</span><span id="val-light">0.62</span></div>
+        <input type="range" id="slider-light" min="0.00" max="2.00" step="0.05" value="0.62" />
+      </div>
+
+      <div class="cust-slider-row">
+        <div class="cust-slider-top"><span>Edge Rim Brightness</span><span id="val-edge">0.52</span></div>
+        <input type="range" id="slider-edge" min="0.00" max="1.00" step="0.02" value="0.52" />
+      </div>
+    </div>
+
+    <!-- Small Display Options -->
+    <div class="cust-section">
+      <div class="cust-section-title">Display Details</div>
+      <div class="toggle-row">
+        <span>Floor Reflection Pools</span>
+        <label class="switch">
+          <input type="checkbox" id="toggle-pools" checked />
+          <span class="slider-round"></span>
+        </label>
+      </div>
+      <div class="toggle-row">
+        <span>Center Role Icons</span>
+        <label class="switch">
+          <input type="checkbox" id="toggle-icons" checked />
+          <span class="slider-round"></span>
+        </label>
+      </div>
+      <div class="toggle-row">
+        <span>Floating Name Pills</span>
+        <label class="switch">
+          <input type="checkbox" id="toggle-labels" checked />
+          <span class="slider-round"></span>
+        </label>
+      </div>
+    </div>
+
+    <button class="btn" style="width:100%; justify-content:center;" id="btn-reset-customizer">Reset Appearance Defaults</button>
+  </div>
+
+  <!-- 2. MAIN WORKSPACE -->
+  <div class="workspace">
+    <!-- Left Resizable Panel -->
+    <aside class="left-panel panel-intro" id="left-panel">
+      <div class="panel-inner">
+        <div class="tabs">
+          <button class="tab-btn" data-left-tab="source">Source</button>
+          <button class="tab-btn active" data-left-tab="inventory">Node &amp; Edge List <span class="badge" id="node-count-badge">0</span></button>
+        </div>
+
+        <div class="panel-body" id="left-tab-source" style="display:none;">
+          <pre class="code-viewer" id="source-code-viewer"></pre>
+        </div>
+
+        <div class="panel-body" id="left-tab-inventory">
+          <input type="text" class="search-input" id="node-search" placeholder="Search nodes, edges, protocols..." />
+          <div id="circular-warning-container"></div>
+          <div id="node-list-container" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Left Drag Resizer -->
+    <div class="resizer-handle" id="resizer-left" title="Drag to resize left panel"></div>
+
+    <!-- Center Viewport -->
+    <main class="viewport" id="viewport">
+      <div id="three-container"></div>
+      <div id="labels-layer" style="position:absolute; inset:0; pointer-events:none; overflow:hidden;"></div>
+      <div id="svg-container"></div>
+
+      <div class="canvas-hint" id="canvas-hint">Drag to orbit • Scroll to zoom • Click any node to inspect</div>
+
+      <div class="sim-dock">
+        <div class="sim-top">
+          <button class="play-btn" id="btn-play-pause" title="Play / Pause Simulation">❚❚</button>
+          <div class="slider-group">
+            <div class="slider-header">
+              <span style="color:var(--text-secondary)">Traffic Load</span>
+              <strong id="rps-display" style="color:var(--text-primary); font-family:var(--font-mono);">1,200 RPS</strong>
+            </div>
+            <input type="range" id="rps-slider" min="10" max="5000" step="10" value="1200" />
+          </div>
+          <button class="btn btn-danger" id="btn-reset-chaos">Reset Chaos</button>
+        </div>
+
+        <div class="sim-metrics">
+          <span>P95 Latency: <span class="metric-val" id="metric-p95">206 ms</span></span>
+          <span>Throughput: <span class="metric-val ok" id="metric-throughput">100.0%</span></span>
+          <span>Active Bottlenecks: <span class="metric-val ok" id="metric-bottlenecks">0</span></span>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Drag Resizer -->
+    <div class="resizer-handle" id="resizer-right" title="Drag to resize right panel"></div>
+
+    <!-- Right Resizable Panel -->
+    <aside class="right-panel panel-intro" id="right-panel"></aside>
+  </div>
+
+  <!-- 3. MODALS -->
+  <div class="modal-backdrop" id="modal-input">
+    <div class="modal">
+      <div class="modal-header">
+        <h2>Import Architecture (+ Paste Code / Repo)</h2>
+        <button class="btn" data-close-modal="modal-input">✕</button>
+      </div>
+      <div class="tabs" style="padding: 0 16px;">
+        <button class="tab-btn active" data-input-tab="paste">Paste Code / Stack Trace</button>
+        <button class="tab-btn" data-input-tab="github">GitHub Repo URL</button>
+        <button class="tab-btn" data-input-tab="upload">Upload .kairo.json</button>
+      </div>
+      <div class="modal-body">
+        <div id="input-pane-paste">
+          <textarea id="input-code-text" maxlength="4000" placeholder="Paste architecture JSON, Mermaid edges (A -> B), stack traces, source code, or plain English..."></textarea>
+          <div style="text-align:right; font-size:11px; color:var(--text-muted); margin-top:4px;">
+            <span id="char-count">0</span> / 4,000
+          </div>
+        </div>
+        <div id="input-pane-github" style="display:none;">
+          <input type="text" id="input-github-url" placeholder="https://github.com/username/repository or https://r.jina.ai/..." />
+          <p style="font-size:11px; color:var(--text-muted); margin-top:6px;">Extracts service topology from GitHub repo manifests/routes or public docs via Jina Reader.</p>
+        </div>
+        <div id="input-pane-upload" style="display:none;">
+          <input type="file" id="input-file-upload" accept=".json,.kairo.json" style="color:var(--text-secondary);" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btn-offline-parse">Offline Fast Parse</button>
+        <button class="btn btn-primary" id="btn-ai-extract">✦ AI Deep Extract (BYOK)</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="modal-byok">
+    <div class="modal" style="max-width:440px;">
+      <div class="modal-header">
+        <h2>API Key Settings (BYOK)</h2>
+        <button class="btn" data-close-modal="modal-byok">✕</button>
+      </div>
+      <form class="modal-body" id="byok-form">
+        <label for="byok-provider" style="font-size:11.5px; color:var(--text-secondary);">AI Provider</label>
+        <select id="byok-provider">
+          <option value="Adaption">Adaption (patro15064-png/kairo-graph-v1)</option>
+          <option value="Hugging Face">Hugging Face (kairo-graph-v1 + Qwen fallback)</option>
+          <option value="OpenRouter">OpenRouter (qwen-2.5-coder-32b:free)</option>
+          <option value="Groq">Groq (llama-3.3-70b-versatile)</option>
+          <option value="OpenAI">OpenAI (gpt-4o-mini)</option>
+          <option value="Local Ollama">Local Ollama (127.0.0.1:11434)</option>
+        </select>
+
+        <label for="byok-key" style="font-size:11.5px; color:var(--text-secondary); margin-top:6px;">API Key (session-only by default)</label>
+        <input type="password" id="byok-key" autocomplete="off" placeholder="sk-••••••••••••••••••••••••" />
+
+        <div class="toggle-row" style="margin-top:4px;">
+          <label for="byok-remember" style="cursor:pointer;">Remember in this browser</label>
+          <label class="switch">
+            <input type="checkbox" id="byok-remember" />
+            <span class="slider-round"></span>
+          </label>
+        </div>
+      </form>
+      <div class="modal-footer">
+        <button class="btn btn-danger" id="btn-clear-key">Clear Key</button>
+        <button class="btn btn-primary" id="btn-save-key">Save Key</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="loading-overlay" id="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loading-status-text" style="font-size:12.5px; color:var(--text-primary); font-weight:500;">Extracting architecture graph...</div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script type="module" src="/src/ui/main.ts"></script>
+</body>
+</html>

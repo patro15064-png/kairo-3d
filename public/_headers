@@ -1,0 +1,10 @@
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://router.huggingface.co https://api.adaptionlabs.ai https://api.openai.com https://openrouter.ai https://api.groq.com https://api.github.com https://raw.githubusercontent.com https://r.jina.ai http://127.0.0.1:11434 http://localhost:11434; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none';
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

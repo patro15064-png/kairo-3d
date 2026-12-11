@@ -1,0 +1,25 @@
+{
+  "name": "kairo-3d",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4173",
+    "deploy:cf": "npm run build && npx wrangler deploy"
+  },
+  "dependencies": {
+    "animejs": "^5.0.1",
+    "dompurify": "^3.5.1",
+    "lz-string": "^1.5.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/dompurify": "^3.0.5",
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "wrangler": "^4.173.1"
+  }
+}
