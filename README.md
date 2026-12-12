@@ -4,6 +4,13 @@ Kairo 3D turns source code, stack traces, repository URLs, JSON, Mermaid, and pl
 
 The app is a static Vite client backed by a small Cloudflare Worker relay. It does not require a backend database or server-side user account.
 
+## Live
+
+- Landing portal: <https://kairo-3d.patro15064.workers.dev/>
+- Studio: <https://kairo-3d.patro15064.workers.dev/main_page>
+
+The deployed build serves the CSP and security headers from `public/_headers`. Requesting `/main_page.html` redirects to `/main_page`.
+
 ## What the app does
 
 - Extracts architecture from pasted code, stack traces, JSON, Mermaid, Docker Compose, Prisma, repository digests, and plain English.
