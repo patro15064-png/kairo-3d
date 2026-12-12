@@ -171,6 +171,11 @@ async function callProvider(
         notice: 'Extracted via Adaption (qwen3.8-27b)',
       };
     }
+    if (primary.status === 403) {
+      throw new Error(
+        'Adaption API rejected hosted relay (HTTP 403). Run locally (`npm run dev`), choose Groq/OpenRouter/OpenAI/HF, or use Offline Fast Parse.'
+      );
+    }
     throw new Error(`Adaption API HTTP ${primary.status}`);
   }
 

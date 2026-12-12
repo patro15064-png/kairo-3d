@@ -38,6 +38,8 @@ export default {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'User-Agent': request.headers.get('User-Agent') || 'Mozilla/5.0',
           Authorization: authHeader,
         },
         body: bodyText,
