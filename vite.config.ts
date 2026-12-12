@@ -6,6 +6,22 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
+    proxy: {
+      '/api/adaption': {
+        target: 'https://api.prod.adaptionlabs.ai',
+        changeOrigin: true,
+        rewrite: () => '/api/v1/responses',
+      },
+    },
+  },
+  preview: {
+    proxy: {
+      '/api/adaption': {
+        target: 'https://api.prod.adaptionlabs.ai',
+        changeOrigin: true,
+        rewrite: () => '/api/v1/responses',
+      },
+    },
   },
   build: {
     outDir: 'dist',

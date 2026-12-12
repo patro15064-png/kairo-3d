@@ -125,7 +125,10 @@ async function callProvider(
   sourceDigest: string
 ): Promise<{ rawText: string; notice: string }> {
   if (provider === 'Adaption') {
-    const adaptionUrl = 'https://api.prod.adaptionlabs.ai/api/v1/responses';
+    const adaptionUrl =
+      typeof window !== 'undefined' && /^https?:$/i.test(window.location.protocol)
+        ? '/api/adaption'
+        : 'https://api.prod.adaptionlabs.ai/api/v1/responses';
     const headers = { Authorization: `Bearer ${apiKey}` };
     const primary = await postJson(
       adaptionUrl,

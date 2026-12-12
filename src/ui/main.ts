@@ -73,7 +73,12 @@ controller.setActionHandlers({
     }
 
     if (provider !== 'Local Ollama' && !apiKey.trim()) {
-      controller.showToast('Missing API Key. Configure BYOK settings or use Offline Fast Parse.', 'error');
+      controller.showToast(
+        'Enter your BYOK API key first, or close this dialog and click Offline Fast Parse.',
+        'error'
+      );
+      document.getElementById('btn-open-byok')?.click();
+      (document.getElementById('byok-key') as HTMLInputElement | null)?.focus();
       return;
     }
 

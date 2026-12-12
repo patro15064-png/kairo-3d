@@ -822,7 +822,7 @@ function tryParseRepoDigest(text: string): SafeExecutionGraph | null {
 
   const hasFrontend = /\b(react|next|vue|svelte|vite|frontend|client|browser|tailwind)\b/.test(lower) ||
     /(^|\n)\s*frontend\//m.test(lower);
-  const hasGateway = /\b(traefik|nginx|caddy|gateway|ingress|wrangler|reverse-proxy)\b/.test(lower) ||
+  const hasGateway = /\b(traefik|nginx|caddy|gateway|ingress|wrangler|cloudflare|workers\.dev|reverse-proxy)\b/.test(lower) ||
     /(^|\n)\s*(gateway|proxy)\//m.test(lower);
 
   const clientNode = addUnique(
@@ -869,6 +869,16 @@ function tryParseRepoDigest(text: string): SafeExecutionGraph | null {
 
   const apiNode = addUnique(makeNode('api_service', apiLabel, apiProto));
   addEdge(entryNode.id, apiNode.id, apiProto);
+
+  if (/\b(zustand|redux|pinia|mobx|recoil|jotai|zod)\b/.test(lower)) {
+    const storeNode = addUnique(makeNode('state_store', 'Client State & Schema', 'State'));
+    addEdge(clientNode.id, storeNode.id, 'State');
+  }
+
+  if (/\b(elkjs|three|webgl|simulator|k-map|oscilloscope)\b/.test(lower)) {
+    const engineNode = addUnique(makeNode('compute_engine', 'Simulation / Layout Engine', 'Worker'));
+    addEdge(apiNode.id, engineNode.id, 'RPC');
+  }
 
   if (/\b(jwt|oauth|auth|auth0|passport|pyjwt|passlib|clerk)\b/.test(lower)) {
     const authNode = addUnique(makeNode('auth_service', 'Auth & JWT', 'JWT'));

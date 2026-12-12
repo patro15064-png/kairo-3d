@@ -50,6 +50,8 @@ const FALLBACK_MANIFEST_PATHS = [
   'wrangler.toml',
   'prisma/schema.prisma',
   'package.json',
+  'vite.config.ts',
+  'README.md',
   'frontend/package.json',
   'backend/pyproject.toml',
   'pyproject.toml',
