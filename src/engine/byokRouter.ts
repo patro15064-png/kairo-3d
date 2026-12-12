@@ -125,25 +125,50 @@ async function callProvider(
   sourceDigest: string
 ): Promise<{ rawText: string; notice: string }> {
   if (provider === 'Adaption') {
-    const res = await postJson(
-      'https://api.adaptionlabs.ai/api/v1/responses',
+    const adaptionUrl = 'https://api.prod.adaptionlabs.ai/api/v1/responses';
+    const headers = { Authorization: `Bearer ${apiKey}` };
+    const primary = await postJson(
+      adaptionUrl,
       {
-        model: 'patro15064-png/kairo-graph-v1',
+        model: 'WhitePoison/kairo-graph-v1',
         input: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: buildUserPrompt(sourceDigest) },
         ],
         temperature: 0.1,
+        max_output_tokens: 2400,
       },
-      { Authorization: `Bearer ${apiKey}` }
+      headers
     );
-    if (!res.ok) {
-      throw new Error(`Adaption API HTTP ${res.status}`);
+    if (primary.ok) {
+      return {
+        rawText: extractTextFromApiPayload(primary.data),
+        notice: 'Extracted via Adaption AutoScientist (kairo-graph-v1)',
+      };
     }
-    return {
-      rawText: extractTextFromApiPayload(res.data),
-      notice: 'Extracted via Adaption AutoScientist (kairo-graph-v1)',
-    };
+    if (primary.status === 400 || primary.status === 404 || primary.status === 503) {
+      const fallback = await postJson(
+        adaptionUrl,
+        {
+          model: 'qwen3.8-27b',
+          input: [
+            { role: 'system', content: SYSTEM_PROMPT },
+            { role: 'user', content: buildUserPrompt(sourceDigest, true) },
+          ],
+          temperature: 0.1,
+          max_output_tokens: 2400,
+        },
+        headers
+      );
+      if (!fallback.ok) {
+        throw new Error(`Adaption fallback HTTP ${fallback.status}`);
+      }
+      return {
+        rawText: extractTextFromApiPayload(fallback.data),
+        notice: 'Extracted via Adaption (qwen3.8-27b)',
+      };
+    }
+    throw new Error(`Adaption API HTTP ${primary.status}`);
   }
 
   if (provider === 'Hugging Face') {
@@ -151,7 +176,7 @@ async function callProvider(
     const primary = await postJson(
       hfUrl,
       {
-        model: 'patro15064-png/kairo-graph-v1',
+        model: 'WhitePoison/kairo-graph-v1',
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: buildUserPrompt(sourceDigest) },
