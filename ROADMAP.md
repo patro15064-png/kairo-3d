@@ -59,7 +59,7 @@
 
 ### Step 8 — Adaption AutoScientist & Multi-Provider BYOK Router (`src/engine/byokRouter.ts`)
 - [x] Wraps input in `<untrusted_source_code>` delimiters with strict JSON schema instructions.
-- [x] Routes `Adaption` (`/api/v1/responses`, `patro15064-png/kairo-graph-v1`), `Hugging Face` (`router.huggingface.co/v1/chat/completions`, `patro15064-png/kairo-graph-v1` with `404`/`503` warm fallback to `Qwen/Qwen3.5-9B`), `OpenRouter`, `Groq`, `OpenAI`, and `Local Ollama` (`127.0.0.1:11434`).
+- [x] Routes `Adaption` (`/api/adaption` same-origin dev/Workers proxy -> `api.prod.adaptionlabs.ai/api/v1/responses`, `WhitePoison/kairo-graph-v1` with `qwen3.8-27b` fallback), `Hugging Face` (`router.huggingface.co/v1/chat/completions`, `WhitePoison/kairo-graph-v1` with `404`/`503` warm fallback to `Qwen/Qwen3.5-9B`), `OpenRouter`, `Groq`, `OpenAI`, and `Local Ollama` (`127.0.0.1:11434`).
 - [x] Stores key in `sessionStorage` by default (opt-in `localStorage`), redacts keys from errors, and falls back to `parseInputOffline()` on network/schema failure.
 - **Gate 8:** Missing-key warning, key redaction in errors, and JSON normalization verified. (`[x]`)
 
