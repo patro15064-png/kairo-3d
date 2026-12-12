@@ -71,6 +71,9 @@ interface CameraAnim {
 
 const DEFAULT_CAM = { theta: 0.62, phi: 0.88, radius: 11.4 };
 const TOP_DOWN_CAM = { theta: 0.0, phi: 0.14, radius: 12.4 };
+// Aiming slightly below the graph lifts it above the bottom simulation dock, so the
+// nearest node and its label never sit underneath it.
+const CAM_LOOK_AT_Y = -0.98;
 
 const S = 0.98;
 const H = S / 2;
@@ -249,7 +252,7 @@ export class ThreeStudioEngine {
   private readonly strutGeo = new THREE.BoxGeometry(0.010, 0.40, 0.010);
   private readonly floorPoolGeo = new THREE.PlaneGeometry(2.15, 2.15);
   private readonly streakCoreGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.16, 6);
-  private readonly floorGeo = new THREE.PlaneGeometry(24, 24);
+  private readonly floorGeo = new THREE.PlaneGeometry(60, 60);
   private readonly floorMat: THREE.MeshStandardMaterial;
 
   // Pre-allocated scratch math objects (zero allocations inside animate)
@@ -349,7 +352,7 @@ export class ThreeStudioEngine {
     this.camera.position.x = this.camRadius * Math.sin(this.camPhi) * Math.sin(this.camTheta);
     this.camera.position.y = this.camRadius * Math.cos(this.camPhi);
     this.camera.position.z = this.camRadius * Math.sin(this.camPhi) * Math.cos(this.camTheta);
-    this.camera.lookAt(0, 0, 0);
+    this.camera.lookAt(0, CAM_LOOK_AT_Y, 0);
   }
 
   private bindEvents(): void {

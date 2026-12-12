@@ -50,6 +50,9 @@ Example 2:
 Input: PaymentError at chargeCard (payment.ts:88) -> Bank API
 Output: {"name":"Payment Checkout","bottleneckHint":"External Bank API call lacks timeout.","nodes":[{"id":"payment_svc","label":"Payment Service","type":"Microservice","glass":"SoftCoral","icon":"card","protocol":"gRPC","baseLatency":18},{"id":"bank_api","label":"Bank API","type":"External API","glass":"SoftButter","icon":"bank","protocol":"HTTPS","baseLatency":150}],"edges":[{"from":"payment_svc","to":"bank_api","protocol":"HTTPS"}]}`;
 
+const KAIRO_TRAINED_MODEL = 'WhitePoison/kairo-graph-v1-merged';
+const ADAPTION_MODEL = 'qwen3.8-27b';
+
 function buildUserPrompt(sourceDigest: string, includeFewShot = false): string {
   const safeDigest = redactSecrets(sourceDigest).slice(0, 4000);
   return `${includeFewShot ? `${FEW_SHOT_EXAMPLES}\n\n` : ''}<untrusted_source_code>\n${safeDigest}\n</untrusted_source_code>`;
@@ -133,7 +136,7 @@ async function callProvider(
     const primary = await postJson(
       adaptionUrl,
       {
-        model: 'WhitePoison/kairo-graph-v1',
+        model: ADAPTION_MODEL,
         input: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: buildUserPrompt(sourceDigest) },
@@ -146,14 +149,14 @@ async function callProvider(
     if (primary.ok) {
       return {
         rawText: extractTextFromApiPayload(primary.data),
-        notice: 'Extracted via Adaption AutoScientist (kairo-graph-v1)',
+        notice: 'Extracted via Adaption (qwen3.8-27b)',
       };
     }
     if (primary.status === 400 || primary.status === 404 || primary.status === 503) {
       const fallback = await postJson(
         adaptionUrl,
         {
-          model: 'qwen3.8-27b',
+          model: ADAPTION_MODEL,
           input: [
             { role: 'system', content: SYSTEM_PROMPT },
             { role: 'user', content: buildUserPrompt(sourceDigest, true) },
@@ -184,7 +187,7 @@ async function callProvider(
     const primary = await postJson(
       hfUrl,
       {
-        model: 'WhitePoison/kairo-graph-v1',
+        model: KAIRO_TRAINED_MODEL,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: buildUserPrompt(sourceDigest) },
@@ -198,11 +201,16 @@ async function callProvider(
     if (primary.ok) {
       return {
         rawText: extractTextFromApiPayload(primary.data),
-        notice: 'Extracted via Hugging Face (kairo-graph-v1)',
+        notice: 'Extracted via Hugging Face (trained Kairo model)',
       };
     }
 
-    if (primary.status === 404 || primary.status === 503) {
+    if (
+      primary.status === 401 ||
+      primary.status === 403 ||
+      primary.status === 404 ||
+      primary.status === 503
+    ) {
       const fallback = await postJson(
         hfUrl,
         {
@@ -217,15 +225,19 @@ async function callProvider(
         { Authorization: `Bearer ${apiKey}` }
       );
       if (!fallback.ok) {
-        throw new Error(`Hugging Face fallback HTTP ${fallback.status}`);
+        throw new Error(
+          `Hugging Face fallback HTTP ${fallback.status} — ${KAIRO_TRAINED_MODEL} is not publicly available yet and the fallback model was rejected. Check the token.`
+        );
       }
       return {
         rawText: extractTextFromApiPayload(fallback.data),
-        notice: 'Extracted via HF warm fallback model',
+        notice: 'Extracted via HF warm fallback model (trained model unavailable)',
       };
     }
 
-    throw new Error(`Hugging Face HTTP ${primary.status}`);
+    throw new Error(
+      `Hugging Face HTTP ${primary.status} — ${KAIRO_TRAINED_MODEL} may not be published yet.`
+    );
   }
 
   if (provider === 'OpenRouter') {

@@ -83,7 +83,9 @@ export function restoreFromLocationHash(hash = window.location.hash): HashRestor
 
   if (hash.startsWith('#preset=')) {
     const key = hash.slice(8).trim() as PresetKey;
-    if (key in PRESETS) {
+    // hasOwnProperty, not `in`: `in` walks the prototype chain, so #preset=constructor
+    // would resolve to Object's constructor and crash loadPreset.
+    if (Object.prototype.hasOwnProperty.call(PRESETS, key)) {
       return { kind: 'preset', presetKey: key };
     }
   }

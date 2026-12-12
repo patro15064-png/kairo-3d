@@ -16,11 +16,36 @@ import type {
 } from './types';
 
 const SECRET_REGEX =
-  /\b(hf_[A-Za-z0-9]{10,}|adp_[A-Za-z0-9_-]{10,}|pt_live_[A-Za-z0-9_-]{10,}|sk-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{10,}|ghp_[A-Za-z0-9]{10,})\b/g;
+  /\b(hf_[A-Za-z0-9]{10,}|adp_[A-Za-z0-9_-]{10,}|pt_live_[A-Za-z0-9_-]{10,}|gsk_[A-Za-z0-9]{10,}|sk-[A-Za-z0-9_-]{10,}|AIza[A-Za-z0-9_-]{10,}|AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16}|(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{10,}|github_pat_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,})\b/g;
 
 const BEARER_REGEX = /\bBearer\s+[A-Za-z0-9._~+\/-]+=*/gi;
 
+const JWT_REGEX = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
+
+// env/compose style assignments, e.g. POSTGRES_PASSWORD=hunter2
+// Keys are matched uppercase-only (the env convention) and then filtered by hint word,
+// so ordinary code such as `const token = getToken()` is left untouched.
+const ENV_ASSIGNMENT_REGEX =
+  /\b([A-Z][A-Z0-9_]{2,})\s*([:=])\s*("[^"\n]*"|'[^'\n]*'|[^\s,;#]+)/g;
+
+const SECRET_KEY_HINTS =
+  /(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_KEY|ACCESS_KEY|CREDENTIAL)/;
+
+const NON_SECRET_VALUES = new Set([
+  'string',
+  'number',
+  'boolean',
+  'any',
+  'unknown',
+  'object',
+  'null',
+  'undefined',
+  'true',
+  'false',
+]);
+
 const ALLOWED_PUBLIC_HOSTS = new Set([
+
   'github.com',
   'api.github.com',
   'raw.githubusercontent.com',
@@ -33,7 +58,19 @@ const VALID_ICON_KEYS = new Set<IconKey>(Object.keys(ICON_PATHS) as IconKey[]);
 export function redactSecrets(text: string): string {
   return String(text ?? '')
     .replace(BEARER_REGEX, 'Bearer [REDACTED_KEY]')
-    .replace(SECRET_REGEX, '[REDACTED_KEY]');
+    .replace(SECRET_REGEX, '[REDACTED_KEY]')
+    .replace(JWT_REGEX, '[REDACTED_KEY]')
+    .replace(
+      ENV_ASSIGNMENT_REGEX,
+      (match: string, key: string, separator: string, value: string) => {
+        if (!SECRET_KEY_HINTS.test(key)) return match;
+        const bare = value.replace(/^['"]|['"]$/g, '').trim();
+        if (bare.length < 6) return match;
+        if (NON_SECRET_VALUES.has(bare.toLowerCase())) return match;
+        if (/^(?:\$\{|\$[A-Za-z_]|process\.env\.|<)/.test(bare)) return match;
+        return `${key}${separator}[REDACTED_KEY]`;
+      }
+    );
 }
 
 export function sanitizeLabel(raw: unknown, fallback: string, maxLen = 44): string {

@@ -826,6 +826,8 @@
       font-size: 10.5px;
       line-height: 1.45;
       overflow-x: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
     }
     .diff-del { color: #fca5a5; background: rgba(248, 113, 113, 0.10); display: block; padding: 1px 4px; }
     .diff-add { color: #86efac; background: rgba(74, 222, 128, 0.08); display: block; padding: 1px 4px; }
@@ -1244,8 +1246,8 @@
       <form class="modal-body" id="byok-form">
         <label for="byok-provider" style="font-size:11.5px; color:var(--text-secondary);">AI Provider</label>
         <select id="byok-provider">
-          <option value="Adaption">Adaption (WhitePoison/kairo-graph-v1)</option>
-          <option value="Hugging Face">Hugging Face (kairo-graph-v1 + Qwen fallback)</option>
+          <option value="Hugging Face">Hugging Face (trained Kairo model + Qwen fallback)</option>
+          <option value="Adaption">Adaption (qwen3.8-27b)</option>
           <option value="OpenRouter">OpenRouter (qwen-2.5-coder-32b:free)</option>
           <option value="Groq">Groq (llama-3.3-70b-versatile)</option>
           <option value="OpenAI">OpenAI (gpt-4o-mini)</option>

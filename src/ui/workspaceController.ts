@@ -50,7 +50,7 @@ export function loadStoredByokConfig(
   if (sessionKey) {
     return {
       provider:
-        sessionProvider && VALID_PROVIDERS.has(sessionProvider) ? sessionProvider : 'Adaption',
+        sessionProvider && VALID_PROVIDERS.has(sessionProvider) ? sessionProvider : 'Hugging Face',
       apiKey: sessionKey,
       remember: false,
     };
@@ -58,7 +58,7 @@ export function loadStoredByokConfig(
   if (localKey) {
     return {
       provider:
-        localProvider && VALID_PROVIDERS.has(localProvider) ? localProvider : 'Adaption',
+        localProvider && VALID_PROVIDERS.has(localProvider) ? localProvider : 'Hugging Face',
       apiKey: localKey,
       remember: true,
     };
@@ -67,7 +67,7 @@ export function loadStoredByokConfig(
   const fallbackProvider = sessionProvider || localProvider;
   return {
     provider:
-      fallbackProvider && VALID_PROVIDERS.has(fallbackProvider) ? fallbackProvider : 'Adaption',
+      fallbackProvider && VALID_PROVIDERS.has(fallbackProvider) ? fallbackProvider : 'Hugging Face',
     apiKey: '',
     remember: false,
   };
@@ -125,17 +125,108 @@ export interface StudioActionHandlers {
   ) => void;
 }
 
+const APPEARANCE_NUMERIC_RANGES: Record<
+  | 'roughness'
+  | 'opacity'
+  | 'metalness'
+  | 'clearcoat'
+  | 'boxScale'
+  | 'boxHeight'
+  | 'emissiveIntensity'
+  | 'lightIntensity'
+  | 'edgeOpacity',
+  [number, number]
+> = {
+  roughness: [0.05, 1.0],
+  opacity: [0.05, 0.95],
+  metalness: [0, 1],
+  clearcoat: [0, 1],
+  boxScale: [0.6, 1.5],
+  boxHeight: [0.5, 1.6],
+  emissiveIntensity: [0, 1.2],
+  lightIntensity: [0, 2],
+  edgeOpacity: [0, 1],
+};
+
+function coerceAppearanceNumber(
+  value: unknown,
+  fallback: number,
+  range: [number, number]
+): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  return Math.min(range[1], Math.max(range[0], value));
+}
+
 function loadAppearance(): AppearanceConfig {
+  const defaults = { ...DEFAULT_CUBE_APPEARANCE };
   try {
     const raw = localStorage.getItem(APPEARANCE_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_CUBE_APPEARANCE };
-    const parsed = JSON.parse(raw) as Partial<AppearanceConfig>;
+    if (!raw) return defaults;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return defaults;
+    const src = parsed as Record<string, unknown>;
+
+    // Stored values are untrusted: a stale or hand-edited blob must never crash init().
+    const materialType =
+      typeof src.materialType === 'string' &&
+      Object.prototype.hasOwnProperty.call(MATERIAL_PRESETS, src.materialType)
+        ? (src.materialType as MaterialPresetKey)
+        : defaults.materialType;
+
     return {
-      ...DEFAULT_CUBE_APPEARANCE,
-      ...parsed,
+      materialType,
+      roughness: coerceAppearanceNumber(
+        src.roughness,
+        defaults.roughness,
+        APPEARANCE_NUMERIC_RANGES.roughness
+      ),
+      opacity: coerceAppearanceNumber(
+        src.opacity,
+        defaults.opacity,
+        APPEARANCE_NUMERIC_RANGES.opacity
+      ),
+      metalness: coerceAppearanceNumber(
+        src.metalness,
+        defaults.metalness,
+        APPEARANCE_NUMERIC_RANGES.metalness
+      ),
+      clearcoat: coerceAppearanceNumber(
+        src.clearcoat,
+        defaults.clearcoat,
+        APPEARANCE_NUMERIC_RANGES.clearcoat
+      ),
+      boxScale: coerceAppearanceNumber(
+        src.boxScale,
+        defaults.boxScale,
+        APPEARANCE_NUMERIC_RANGES.boxScale
+      ),
+      boxHeight: coerceAppearanceNumber(
+        src.boxHeight,
+        defaults.boxHeight,
+        APPEARANCE_NUMERIC_RANGES.boxHeight
+      ),
+      emissiveIntensity: coerceAppearanceNumber(
+        src.emissiveIntensity,
+        defaults.emissiveIntensity,
+        APPEARANCE_NUMERIC_RANGES.emissiveIntensity
+      ),
+      lightIntensity: coerceAppearanceNumber(
+        src.lightIntensity,
+        defaults.lightIntensity,
+        APPEARANCE_NUMERIC_RANGES.lightIntensity
+      ),
+      edgeOpacity: coerceAppearanceNumber(
+        src.edgeOpacity,
+        defaults.edgeOpacity,
+        APPEARANCE_NUMERIC_RANGES.edgeOpacity
+      ),
+      showFloorPools:
+        typeof src.showFloorPools === 'boolean' ? src.showFloorPools : defaults.showFloorPools,
+      showIcons: typeof src.showIcons === 'boolean' ? src.showIcons : defaults.showIcons,
+      showLabels: typeof src.showLabels === 'boolean' ? src.showLabels : defaults.showLabels,
     };
   } catch {
-    return { ...DEFAULT_CUBE_APPEARANCE };
+    return defaults;
   }
 }
 
@@ -247,6 +338,9 @@ export class WorkspaceController {
   }
 
   public loadPreset(key: PresetKey): void {
+    // Guard every caller: `PRESETS[key]` on a prototype key (e.g. "constructor")
+    // is not a PresetDefinition and would throw on `.nodes`.
+    if (!Object.prototype.hasOwnProperty.call(PRESETS, key)) return;
     const p = PRESETS[key];
     this.presetKey = key;
     this.graph = {
@@ -1096,7 +1190,7 @@ export class WorkspaceController {
     document.getElementById('btn-save-key')!.onclick = () => {
       const selectedProvider = (document.getElementById('byok-provider') as HTMLSelectElement)
         .value as ByokProvider;
-      this.apiProvider = VALID_PROVIDERS.has(selectedProvider) ? selectedProvider : 'Adaption';
+      this.apiProvider = VALID_PROVIDERS.has(selectedProvider) ? selectedProvider : 'Hugging Face';
       this.apiKey = (document.getElementById('byok-key') as HTMLInputElement).value.trim();
       const rememberEl = document.getElementById('byok-remember') as HTMLInputElement | null;
       this.rememberKey = Boolean(rememberEl?.checked);
