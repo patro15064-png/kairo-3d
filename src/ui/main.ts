@@ -1,4 +1,4 @@
-import { extractArchitectureWithByok } from '../engine/byokRouter';
+import { extractArchitectureWithByok, isCustomTrainedEndpoint } from '../engine/byokRouter';
 import {
   handleExportFormat,
   parseUploadedKairoFile,
@@ -72,7 +72,11 @@ controller.setActionHandlers({
       return;
     }
 
-    if (provider !== 'Local Ollama' && provider !== 'Kairo Cloud' && !apiKey.trim()) {
+    const requiresKey =
+      provider !== 'Local Ollama' &&
+      provider !== 'Kairo Cloud' &&
+      !(provider === 'Hugging Face' && isCustomTrainedEndpoint());
+    if (requiresKey && !apiKey.trim()) {
       controller.showToast(
         'Enter your BYOK API key first, or close this dialog and click Offline Fast Parse.',
         'error'

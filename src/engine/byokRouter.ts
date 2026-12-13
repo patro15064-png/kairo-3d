@@ -88,6 +88,10 @@ export function configureTrainedModel(next: Partial<TrainedModelConfig> = {}): T
   return { ...trainedModel };
 }
 
+export function isCustomTrainedEndpoint(): boolean {
+  return trainedModel.endpointUrl !== DEFAULT_TRAINED_ENDPOINT;
+}
+
 export const CUSTOM_ENDPOINT_TIMEOUT_MS = 300000;
 
 function buildUserPrompt(sourceDigest: string, includeFewShot = false): string {
@@ -246,6 +250,7 @@ async function callProvider(
   if (provider === 'Hugging Face') {
     const { modelId: trainedModelId, endpointUrl: hfUrl } = trainedModel;
     const isSharedRouter = hfUrl === DEFAULT_TRAINED_ENDPOINT;
+    const hfHeaders: Record<string, string> = apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
 
     const primary = await postJson(
       hfUrl,
@@ -258,7 +263,7 @@ async function callProvider(
         temperature: 0.1,
         max_tokens: 1800,
       },
-      { Authorization: `Bearer ${apiKey}` },
+      hfHeaders,
       // A self-hosted endpoint may be a quantized 9B running on CPU, where 1800 tokens takes
       // minutes; the 22s default would abort every single call and silently degrade to the
       // offline parser. The shared router answers in seconds, so it keeps the short timeout.
@@ -375,7 +380,32 @@ async function callProvider(
     };
   }
 
-  // Local Ollama
+  // Local Trained Model (llama-server :8080) -> Local Ollama (:11434)
+  try {
+    const llamaServer = await postJson(
+      'http://127.0.0.1:8080/v1/chat/completions',
+      {
+        model: 'kairo-graph-v1',
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: buildUserPrompt(sourceDigest) },
+        ],
+        temperature: 0.1,
+        max_tokens: 1800,
+      },
+      {},
+      CUSTOM_ENDPOINT_TIMEOUT_MS
+    );
+    if (llamaServer.ok) {
+      return {
+        rawText: extractTextFromApiPayload(llamaServer.data),
+        notice: 'Extracted via Local Trained Model (kairo-graph-v1)',
+      };
+    }
+  } catch {
+    // No local llama-server on :8080; fall through to Ollama on :11434
+  }
+
   const ollamaUrl = 'http://127.0.0.1:11434/v1/chat/completions';
   const primary = await postJson(
     ollamaUrl,
@@ -388,7 +418,7 @@ async function callProvider(
       temperature: 0.1,
     },
     {},
-    20000
+    CUSTOM_ENDPOINT_TIMEOUT_MS
   );
 
   if (primary.ok) {
@@ -410,7 +440,7 @@ async function callProvider(
         temperature: 0.1,
       },
       {},
-      20000
+      CUSTOM_ENDPOINT_TIMEOUT_MS
     );
     if (!fallback.ok) throw new Error(`Local Ollama HTTP ${fallback.status}`);
     return {
@@ -433,7 +463,10 @@ export async function extractArchitectureWithByok(params: {
 }): Promise<ByokExtractionResult> {
   const { tab, codeText, githubUrl, provider, apiKey, onStatus } = params;
 
-  const needsKey = provider !== 'Local Ollama' && provider !== 'Kairo Cloud';
+  const needsKey =
+    provider !== 'Local Ollama' &&
+    provider !== 'Kairo Cloud' &&
+    !(provider === 'Hugging Face' && isCustomTrainedEndpoint());
   if (needsKey && !apiKey.trim()) {
     throw new Error('Missing API Key. Configure BYOK settings or use Offline Fast Parse.');
   }

@@ -16,7 +16,7 @@ import type {
   SafeExecutionGraph,
   SimulationSummary,
 } from '../core/types';
-import { configureTrainedModel } from '../engine/byokRouter';
+import { configureTrainedModel, isCustomTrainedEndpoint } from '../engine/byokRouter';
 import { analyzeAndSimulateGraph } from '../engine/graphEngine';
 import { render2DSVG, update2DPackets } from '../render/svgRenderer';
 import { ThreeStudioEngine } from '../render/threeScene';
@@ -808,8 +808,11 @@ export class WorkspaceController {
   }
 
   private updateApiKeyStatus(): void {
-    // Kairo Cloud needs no key, so the status dot must not read "disconnected" for it.
-    const keyless = this.apiProvider === 'Local Ollama' || this.apiProvider === 'Kairo Cloud';
+    // Kairo Cloud and local/custom self-hosted endpoints need no key, so the status dot should show connected.
+    const keyless =
+      this.apiProvider === 'Local Ollama' ||
+      this.apiProvider === 'Kairo Cloud' ||
+      (this.apiProvider === 'Hugging Face' && isCustomTrainedEndpoint());
     document
       .getElementById('api-status-dot')
       ?.classList.toggle('connected', Boolean(this.apiKey) || keyless);

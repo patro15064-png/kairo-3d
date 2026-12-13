@@ -143,3 +143,34 @@ test('OpenRouter asks for a model that exists, not the removed :free id', async 
   assert.equal(calls[0].body.model, 'qwen/qwen3.5-9b');
   assert.doesNotMatch(calls[0].body.model, /:free$/);
 });
+
+test('a custom Hugging Face endpoint works without an API key', async () => {
+  resetProvider(async () => chatPayload(GRAPH));
+  router.configureTrainedModel({
+    modelId: 'kairo-graph-v1',
+    endpointUrl: 'http://127.0.0.1:8080/v1/chat/completions',
+  });
+
+  const result = await extract('Hugging Face', '');
+
+  assert.equal(calls[0].url, 'http://127.0.0.1:8080/v1/chat/completions');
+  assert.equal(calls[0].body.model, 'kairo-graph-v1');
+  assert.equal(result.usedFallback, false);
+  assert.equal(result.degraded, false);
+});
+
+test('Local Ollama routes to the local llama-server trained model on 8080 when reachable', async () => {
+  resetProvider(async (url) => {
+    if (String(url) === 'http://127.0.0.1:8080/v1/chat/completions') {
+      return chatPayload(GRAPH);
+    }
+    return new Response('{}', { status: 404 });
+  });
+
+  const result = await extract('Local Ollama', '');
+
+  assert.equal(calls[0].url, 'http://127.0.0.1:8080/v1/chat/completions');
+  assert.equal(calls[0].body.model, 'kairo-graph-v1');
+  assert.equal(result.usedFallback, false);
+  assert.match(result.notice, /kairo-graph-v1/);
+});
