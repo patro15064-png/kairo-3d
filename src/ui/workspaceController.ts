@@ -159,7 +159,7 @@ export interface StudioActionHandlers {
   onExport?: (
     format: string,
     graph: SafeExecutionGraph,
-    getSnapshotDataUrl: () => string
+    getSnapshotDataUrl: () => string | Promise<string>
   ) => void;
 }
 
@@ -947,6 +947,33 @@ export class WorkspaceController {
       once: true,
     });
 
+    const setPanelsOpen = (left: boolean, right: boolean): void => {
+      leftPanel.classList.remove('panel-intro');
+      rightPanel.classList.remove('panel-intro');
+      this.leftOpen = left;
+      this.rightOpen = right;
+      leftPanel.classList.toggle('collapsed', !this.leftOpen);
+      resizerLeft.classList.toggle('hidden', !this.leftOpen);
+      btnToggleLeft.classList.toggle('active', this.leftOpen);
+      rightPanel.classList.toggle('collapsed', !this.rightOpen);
+      resizerRight.classList.toggle('hidden', !this.rightOpen);
+      btnToggleRight.classList.toggle('active', this.rightOpen);
+      this.threeEngine.syncCanvasDuringTransition(360);
+    };
+
+    let wasCompactViewport = window.innerWidth <= 820;
+    if (wasCompactViewport) {
+      setPanelsOpen(false, false);
+    }
+
+    window.addEventListener('resize', () => {
+      const isCompact = window.innerWidth <= 820;
+      if (isCompact && !wasCompactViewport) {
+        setPanelsOpen(false, false);
+      }
+      wasCompactViewport = isCompact;
+    });
+
     btnToggleLeft.onclick = () => {
       leftPanel.classList.remove('panel-intro');
       this.leftOpen = !this.leftOpen;
@@ -1153,6 +1180,39 @@ export class WorkspaceController {
         const type = btn.dataset.export || '';
         if (this.handlers.onExport) {
           this.handlers.onExport(type, this.graph, () => {
+            if (this.viewMode === '2d') {
+              const svgEl = document.querySelector<SVGSVGElement>('#svg-container svg');
+              if (svgEl) {
+                const container = document.getElementById('svg-container')!;
+                const w = Math.max(container.clientWidth || 1200, 600);
+                const h = Math.max(container.clientHeight || 800, 400);
+                const clone = svgEl.cloneNode(true) as SVGSVGElement;
+                clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+                clone.setAttribute('width', String(w));
+                clone.setAttribute('height', String(h));
+                const svgStr = new XMLSerializer().serializeToString(clone);
+                const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgStr)}`;
+                return new Promise<string>((resolve) => {
+                  const img = new Image();
+                  img.onload = () => {
+                    const out = document.createElement('canvas');
+                    out.width = w;
+                    out.height = h;
+                    const ctx = out.getContext('2d');
+                    if (ctx) {
+                      ctx.fillStyle = '#07080c';
+                      ctx.fillRect(0, 0, w, h);
+                      ctx.drawImage(img, 0, 0, w, h);
+                      resolve(out.toDataURL('image/png'));
+                    } else {
+                      resolve('');
+                    }
+                  };
+                  img.onerror = () => resolve('');
+                  img.src = svgUrl;
+                });
+              }
+            }
             this.threeEngine.renderSnapshotFrame();
             return this.threeEngine.getCanvasElement().toDataURL('image/png');
           });

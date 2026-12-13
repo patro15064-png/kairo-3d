@@ -168,7 +168,7 @@ export function exportGraphAsMermaid(graph: SafeExecutionGraph): string {
 export function handleExportFormat(
   format: string,
   graph: SafeExecutionGraph,
-  getSnapshotDataUrl: () => string
+  getSnapshotDataUrl: () => string | Promise<string>
 ): void {
   if (format === 'json') {
     const cleanPayload = {
@@ -194,11 +194,13 @@ export function handleExportFormat(
   }
 
   if (format === 'png') {
-    const dataUrl = getSnapshotDataUrl();
-    const link = document.createElement('a');
-    link.download = 'kairo-3d-snapshot.png';
-    link.href = dataUrl;
-    link.click();
+    void Promise.resolve(getSnapshotDataUrl()).then((dataUrl) => {
+      if (!dataUrl) return;
+      const link = document.createElement('a');
+      link.download = 'kairo-3d-snapshot.png';
+      link.href = dataUrl;
+      link.click();
+    });
     return;
   }
 
