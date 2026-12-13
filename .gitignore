@@ -9,3 +9,5 @@ dist/
 *.tgz
 *.safetensors
 *.jsonl
+*.gguf
+.models/
