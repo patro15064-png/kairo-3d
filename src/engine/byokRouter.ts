@@ -10,7 +10,10 @@ import { fetchPublicSourceDigest } from './publicSources';
 export interface ByokExtractionResult {
   graph: SafeExecutionGraph;
   notice: string;
+  /** True when the offline parser produced the graph, so no model answered. */
   usedFallback: boolean;
+  /** True when a provider answered, but with its warm fallback model rather than the primary one. */
+  degraded: boolean;
 }
 
 const SYSTEM_PROMPT = `You are Kairo 3D Architecture Extractor.
@@ -50,8 +53,41 @@ Example 2:
 Input: PaymentError at chargeCard (payment.ts:88) -> Bank API
 Output: {"name":"Payment Checkout","bottleneckHint":"External Bank API call lacks timeout.","nodes":[{"id":"payment_svc","label":"Payment Service","type":"Microservice","glass":"SoftCoral","icon":"card","protocol":"gRPC","baseLatency":18},{"id":"bank_api","label":"Bank API","type":"External API","glass":"SoftButter","icon":"bank","protocol":"HTTPS","baseLatency":150}],"edges":[{"from":"payment_svc","to":"bank_api","protocol":"HTTPS"}]}`;
 
-const KAIRO_TRAINED_MODEL = 'WhitePoison/kairo-graph-v1-merged';
+const DEFAULT_TRAINED_MODEL = 'WhitePoison/kairo-graph-v1-merged';
+const DEFAULT_TRAINED_ENDPOINT = 'https://router.huggingface.co/v1/chat/completions';
+const HF_WARM_FALLBACK_MODEL = 'Qwen/Qwen3.5-9B';
 const ADAPTION_MODEL = 'qwen3.8-27b';
+
+export interface TrainedModelConfig {
+  modelId: string;
+  endpointUrl: string;
+}
+
+const TRAINED_MODEL_DEFAULTS: TrainedModelConfig = {
+  modelId: DEFAULT_TRAINED_MODEL,
+  endpointUrl: DEFAULT_TRAINED_ENDPOINT,
+};
+
+// The fine-tune on the Hub (WhitePoison/kairo-graph-v1) is a PEFT LoRA repo with an empty
+// inferenceProviderMapping, so Hugging Face's shared router cannot serve it, and a merged
+// community repo does not get a provider mapping either. A fine-tune is only servable from a
+// dedicated OpenAI-compatible endpoint (HF Inference Endpoint, vLLM, Ollama), so the model ID
+// and that endpoint are runtime-configurable instead of being frozen into the bundle.
+let trainedModel: TrainedModelConfig = { ...TRAINED_MODEL_DEFAULTS };
+
+function isHttpUrl(value: string): boolean {
+  return /^https?:\/\/[^\s]+$/i.test(value);
+}
+
+export function configureTrainedModel(next: Partial<TrainedModelConfig> = {}): TrainedModelConfig {
+  const modelId = (next.modelId ?? '').trim();
+  const endpointUrl = (next.endpointUrl ?? '').trim();
+  trainedModel = {
+    modelId: modelId || DEFAULT_TRAINED_MODEL,
+    endpointUrl: endpointUrl && isHttpUrl(endpointUrl) ? endpointUrl : DEFAULT_TRAINED_ENDPOINT,
+  };
+  return { ...trainedModel };
+}
 
 function buildUserPrompt(sourceDigest: string, includeFewShot = false): string {
   const safeDigest = redactSecrets(sourceDigest).slice(0, 4000);
@@ -126,7 +162,7 @@ async function callProvider(
   provider: ByokProvider,
   apiKey: string,
   sourceDigest: string
-): Promise<{ rawText: string; notice: string }> {
+): Promise<{ rawText: string; notice: string; degraded?: boolean }> {
   if (provider === 'Adaption') {
     const adaptionUrl =
       typeof window !== 'undefined' && /^https?:$/i.test(window.location.protocol)
@@ -183,11 +219,13 @@ async function callProvider(
   }
 
   if (provider === 'Hugging Face') {
-    const hfUrl = 'https://router.huggingface.co/v1/chat/completions';
+    const { modelId: trainedModelId, endpointUrl: hfUrl } = trainedModel;
+    const isSharedRouter = hfUrl === DEFAULT_TRAINED_ENDPOINT;
+
     const primary = await postJson(
       hfUrl,
       {
-        model: KAIRO_TRAINED_MODEL,
+        model: trainedModelId,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: buildUserPrompt(sourceDigest) },
@@ -201,20 +239,23 @@ async function callProvider(
     if (primary.ok) {
       return {
         rawText: extractTextFromApiPayload(primary.data),
-        notice: 'Extracted via Hugging Face (trained Kairo model)',
+        notice: `Extracted via trained Kairo model (${trainedModelId})`,
       };
     }
 
+    // A custom endpoint is the caller's own server, so it has no reason to host the warm
+    // fallback model — retrying Qwen there would only hide the real status behind a 404.
     if (
-      primary.status === 401 ||
-      primary.status === 403 ||
-      primary.status === 404 ||
-      primary.status === 503
+      isSharedRouter &&
+      (primary.status === 401 ||
+        primary.status === 403 ||
+        primary.status === 404 ||
+        primary.status === 503)
     ) {
       const fallback = await postJson(
         hfUrl,
         {
-          model: 'Qwen/Qwen3.5-9B',
+          model: HF_WARM_FALLBACK_MODEL,
           messages: [
             { role: 'system', content: SYSTEM_PROMPT },
             { role: 'user', content: buildUserPrompt(sourceDigest, true) },
@@ -226,17 +267,18 @@ async function callProvider(
       );
       if (!fallback.ok) {
         throw new Error(
-          `Hugging Face fallback HTTP ${fallback.status} — ${KAIRO_TRAINED_MODEL} is not publicly available yet and the fallback model was rejected. Check the token.`
+          `Hugging Face fallback HTTP ${fallback.status} — ${trainedModelId} is not servable from the HF router and ${HF_WARM_FALLBACK_MODEL} was rejected. Check the token.`
         );
       }
       return {
         rawText: extractTextFromApiPayload(fallback.data),
-        notice: 'Extracted via HF warm fallback model (trained model unavailable)',
+        notice: `Extracted via ${HF_WARM_FALLBACK_MODEL} (trained model unavailable)`,
+        degraded: true,
       };
     }
 
     throw new Error(
-      `Hugging Face HTTP ${primary.status} — ${KAIRO_TRAINED_MODEL} may not be published yet.`
+      `Hugging Face HTTP ${primary.status} — ${trainedModelId} at ${hfUrl} rejected the request.`
     );
   }
 
@@ -244,7 +286,7 @@ async function callProvider(
     const res = await postJson(
       'https://openrouter.ai/api/v1/chat/completions',
       {
-        model: 'qwen/qwen-2.5-coder-32b-instruct:free',
+        model: 'qwen/qwen3.5-9b',
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: buildUserPrompt(sourceDigest, true) },
@@ -268,7 +310,7 @@ async function callProvider(
     const res = await postJson(
       'https://api.groq.com/openai/v1/chat/completions',
       {
-        model: 'llama-3.3-70b-versatile',
+        model: 'openai/gpt-oss-120b',
         messages: [
           { role: 'system', content: SYSTEM_PROMPT },
           { role: 'user', content: buildUserPrompt(sourceDigest, true) },
@@ -345,6 +387,7 @@ async function callProvider(
     return {
       rawText: extractTextFromApiPayload(fallback.data),
       notice: 'Extracted via Local Ollama (qwen2.5-coder:3b)',
+      degraded: true,
     };
   }
 
@@ -385,10 +428,14 @@ export async function extractArchitectureWithByok(params: {
   onStatus?.(`Running AI Deep Extract via ${provider}...`);
 
   try {
-    const { rawText, notice } = await callProvider(provider, apiKey.trim(), sourceDigest);
+    const { rawText, notice, degraded } = await callProvider(
+      provider,
+      apiKey.trim(),
+      sourceDigest
+    );
     const parsedJson = safeJsonParse(rawText);
     const graph = normalizeAndValidateGraph(parsedJson, sourceDigest);
-    return { graph, notice: redactSecrets(notice), usedFallback: false };
+    return { graph, notice: redactSecrets(notice), usedFallback: false, degraded: Boolean(degraded) };
   } catch (err) {
     const reason = redactSecrets(err instanceof Error ? err.message : String(err ?? 'Remote API error'));
     try {
@@ -397,6 +444,7 @@ export async function extractArchitectureWithByok(params: {
         graph: offlineGraph,
         notice: `${reason} — cleanly fell back to 0-token offline parser.`,
         usedFallback: true,
+        degraded: false,
       };
     } catch (offlineErr) {
       throw new Error(

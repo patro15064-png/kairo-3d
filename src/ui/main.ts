@@ -95,7 +95,10 @@ controller.setActionHandlers({
         onStatus: (msg) => controller.setLoading(true, msg),
       });
       controller.applyExtractedGraph(result.graph);
-      controller.showToast(result.notice, result.usedFallback ? '' : 'success');
+      controller.showToast(
+        result.notice,
+        result.usedFallback || result.degraded ? '' : 'success'
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'AI extraction failed.';
       controller.showToast(msg, 'error');

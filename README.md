@@ -28,19 +28,21 @@ The UI offers these paths:
 
 | Provider | Model or runtime | API key |
 | --- | --- | --- |
-| Hugging Face | `WhitePoison/kairo-graph-v1-merged`, unpublished today → `Qwen/Qwen3.5-9B` fallback | Hugging Face token |
+| Hugging Face | `WhitePoison/kairo-graph-v1-merged`, unpublished today → `Qwen/Qwen3.5-9B` fallback (ID and endpoint configurable) | Hugging Face token |
 | Adaption | `qwen3.8-27b` | Adaption API key |
-| OpenRouter | `qwen/qwen-2.5-coder-32b-instruct:free` | OpenRouter key |
-| Groq | `llama-3.3-70b-versatile` | Groq key |
+| OpenRouter | `qwen/qwen3.5-9b` | OpenRouter key |
+| Groq | `openai/gpt-oss-120b` | Groq key |
 | OpenAI | `gpt-4o-mini` | OpenAI key |
 | Local Ollama | `kairo-graph-v1`, then `qwen2.5-coder:3b` | No key |
 | Offline Fast Parse | Local deterministic parser | No key |
 
-The Hugging Face provider is the trained-model path, but the merged model is not published yet: `https://huggingface.co/api/models/WhitePoison/kairo-graph-v1-merged` currently returns HTTP `401`, so every Hugging Face call runs on the `Qwen/Qwen3.5-9B` fallback and the status notice says so. Once the merge is uploaded, the trained model is used automatically: a `401`, `403`, `404`, or `503` from it falls through to the fallback instead of failing.
+The Hugging Face provider is the trained-model path, but merging is not enough to make it serve: the fine-tune `WhitePoison/kairo-graph-v1` is a PEFT adapter whose `inferenceProviderMapping` is empty, and the shared router only serves models that have one (`Qwen/Qwen3.5-9B` has four). A merged community repo does not get a mapping either, so today every Hugging Face call runs on the `Qwen/Qwen3.5-9B` fallback and the status notice says so. That result is marked degraded, so the toast is neutral rather than a success.
+
+To serve the fine-tune, put it behind an OpenAI-compatible endpoint (an HF Inference Endpoint, vLLM, or Ollama with a merged GGUF) and fill in **Trained model ID** and **Trained model endpoint** in the BYOK dialog. Both are stored in `localStorage` and applied at runtime, so no rebuild or redeploy is needed. Leave them blank to use `https://router.huggingface.co/v1/chat/completions` and `WhitePoison/kairo-graph-v1-merged`. On a custom endpoint the Qwen retry is skipped, because that server has no reason to host it.
 
 The app sends a secret-redacted source digest to the model and validates the returned JSON before rendering it. If a remote provider fails, the app falls back to the local parser and shows the failure reason in the UI.
 
-API keys are session-only by default. Selecting **Remember in this browser** stores the key in `localStorage`; otherwise it is stored in `sessionStorage`. **Clear Key** removes both copies.
+API keys are session-only by default. Selecting **Remember in this browser** stores the key in `localStorage`; otherwise it is stored in `sessionStorage`. **Clear Key** removes both copies. The trained-model ID and endpoint are configuration rather than credentials, so they stay in `localStorage` and survive **Clear Key**.
 
 ## Run locally
 
@@ -86,7 +88,9 @@ The training checkpoint was produced by Adaption AutoScientist run `5f9f22ad-9c9
 - Merged app model: `https://huggingface.co/WhitePoison/kairo-graph-v1-merged`
 - Training and merge scripts: `../kairo-ml-training/`
 
-The app does not use the adapter repository directly. It uses the merged model repository so the Hugging Face chat-completion endpoint receives a complete chat model. That merge never finished: `kairo-graph-v1-merged/` and `kairo-graph-v1-offload/` are empty and the base-model download is incomplete, so only the adapter repository is live.
+The app does not use the adapter repository directly: a LoRA adapter is not a chat model. That merge never finished — `kairo-graph-v1-merged/` and `kairo-graph-v1-offload/` are empty and the base-model download is incomplete — so only the adapter repository is live.
+
+Finishing the merge is still the right first step, but it is not the last one. The merged weights have to be loaded by something that can serve them: point **Trained model endpoint** at that server and the app will use them with no code change.
 
 ## Project structure
 

@@ -16,6 +16,7 @@ import type {
   SafeExecutionGraph,
   SimulationSummary,
 } from '../core/types';
+import { configureTrainedModel } from '../engine/byokRouter';
 import { analyzeAndSimulateGraph } from '../engine/graphEngine';
 import { render2DSVG, update2DPackets } from '../render/svgRenderer';
 import { ThreeStudioEngine } from '../render/threeScene';
@@ -23,6 +24,8 @@ import { ThreeStudioEngine } from '../render/threeScene';
 const APPEARANCE_STORAGE_KEY = 'kairo_appearance';
 const BYOK_KEY_STORAGE = 'kairo_api_key';
 const BYOK_PROVIDER_STORAGE = 'kairo_api_provider';
+const TRAINED_MODEL_STORAGE = 'kairo_trained_model';
+const TRAINED_ENDPOINT_STORAGE = 'kairo_trained_endpoint';
 const VALID_PROVIDERS = new Set<ByokProvider>([
   'OpenAI',
   'OpenRouter',
@@ -101,6 +104,38 @@ export function clearStoredByokConfig(
   sessionStore?.removeItem(BYOK_PROVIDER_STORAGE);
   localStore?.removeItem(BYOK_KEY_STORAGE);
   localStore?.removeItem(BYOK_PROVIDER_STORAGE);
+}
+
+/**
+ * The fine-tune's model ID and endpoint are configuration, not credentials, so they live in
+ * localStorage and survive a cleared key. Empty values fall back to the built-in defaults.
+ */
+export function loadStoredTrainedModel(
+  store: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage
+): { modelId: string; endpointUrl: string } {
+  try {
+    return {
+      modelId: store?.getItem(TRAINED_MODEL_STORAGE) ?? '',
+      endpointUrl: store?.getItem(TRAINED_ENDPOINT_STORAGE) ?? '',
+    };
+  } catch {
+    return { modelId: '', endpointUrl: '' };
+  }
+}
+
+export function saveStoredTrainedModel(
+  modelId: string,
+  endpointUrl: string,
+  store: Pick<Storage, 'setItem' | 'removeItem'> | undefined = globalThis.localStorage
+): void {
+  try {
+    if (modelId) store?.setItem(TRAINED_MODEL_STORAGE, modelId);
+    else store?.removeItem(TRAINED_MODEL_STORAGE);
+    if (endpointUrl) store?.setItem(TRAINED_ENDPOINT_STORAGE, endpointUrl);
+    else store?.removeItem(TRAINED_ENDPOINT_STORAGE);
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 export interface StudioActionHandlers {
@@ -288,6 +323,7 @@ export class WorkspaceController {
 
   constructor() {
     const stored = loadStoredByokConfig();
+    configureTrainedModel(loadStoredTrainedModel());
     this.apiProvider = stored.provider;
     this.apiKey = stored.apiKey;
     this.rememberKey = stored.remember;
@@ -1133,6 +1169,17 @@ export class WorkspaceController {
       (document.getElementById('byok-key') as HTMLInputElement).value = this.apiKey;
       const rememberEl = document.getElementById('byok-remember') as HTMLInputElement | null;
       if (rememberEl) rememberEl.checked = this.rememberKey;
+
+      const trained = loadStoredTrainedModel();
+      const trainedModelEl = document.getElementById(
+        'byok-trained-model'
+      ) as HTMLInputElement | null;
+      if (trainedModelEl) trainedModelEl.value = trained.modelId;
+      const trainedEndpointEl = document.getElementById(
+        'byok-trained-endpoint'
+      ) as HTMLInputElement | null;
+      if (trainedEndpointEl) trainedEndpointEl.value = trained.endpointUrl;
+
       this.openModal('modal-byok');
     };
 
@@ -1195,6 +1242,16 @@ export class WorkspaceController {
       const rememberEl = document.getElementById('byok-remember') as HTMLInputElement | null;
       this.rememberKey = Boolean(rememberEl?.checked);
       saveStoredByokConfig(this.apiProvider, this.apiKey, this.rememberKey);
+
+      const trainedModelId =
+        (document.getElementById('byok-trained-model') as HTMLInputElement | null)?.value.trim() ??
+        '';
+      const trainedEndpoint =
+        (document.getElementById('byok-trained-endpoint') as HTMLInputElement | null)?.value.trim() ??
+        '';
+      saveStoredTrainedModel(trainedModelId, trainedEndpoint);
+      configureTrainedModel({ modelId: trainedModelId, endpointUrl: trainedEndpoint });
+
       this.updateApiKeyStatus();
       this.closeModal('modal-byok');
       this.showToast(

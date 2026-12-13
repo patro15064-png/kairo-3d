@@ -1246,16 +1246,22 @@
       <form class="modal-body" id="byok-form">
         <label for="byok-provider" style="font-size:11.5px; color:var(--text-secondary);">AI Provider</label>
         <select id="byok-provider">
-          <option value="Hugging Face">Hugging Face (trained Kairo model + Qwen fallback)</option>
+          <option value="Hugging Face">Hugging Face (trained model + Qwen fallback)</option>
           <option value="Adaption">Adaption (qwen3.8-27b)</option>
-          <option value="OpenRouter">OpenRouter (qwen-2.5-coder-32b:free)</option>
-          <option value="Groq">Groq (llama-3.3-70b-versatile)</option>
+          <option value="OpenRouter">OpenRouter (qwen3.5-9b)</option>
+          <option value="Groq">Groq (gpt-oss-120b)</option>
           <option value="OpenAI">OpenAI (gpt-4o-mini)</option>
           <option value="Local Ollama">Local Ollama (127.0.0.1:11434)</option>
         </select>
 
         <label for="byok-key" style="font-size:11.5px; color:var(--text-secondary); margin-top:6px;">API Key (session-only by default)</label>
         <input type="password" id="byok-key" autocomplete="off" placeholder="sk-••••••••••••••••••••••••" />
+
+        <label for="byok-trained-model" style="font-size:11.5px; color:var(--text-secondary); margin-top:6px;">Trained model ID (optional)</label>
+        <input type="text" id="byok-trained-model" autocomplete="off" placeholder="WhitePoison/kairo-graph-v1-merged" />
+
+        <label for="byok-trained-endpoint" style="font-size:11.5px; color:var(--text-secondary); margin-top:6px;">Trained model endpoint (optional)</label>
+        <input type="text" id="byok-trained-endpoint" autocomplete="off" placeholder="https://router.huggingface.co/v1/chat/completions" />
 
         <div class="toggle-row" style="margin-top:4px;">
           <label for="byok-remember" style="cursor:pointer;">Remember in this browser</label>
