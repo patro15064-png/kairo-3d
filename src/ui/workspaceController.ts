@@ -27,6 +27,7 @@ const BYOK_PROVIDER_STORAGE = 'kairo_api_provider';
 const TRAINED_MODEL_STORAGE = 'kairo_trained_model';
 const TRAINED_ENDPOINT_STORAGE = 'kairo_trained_endpoint';
 const VALID_PROVIDERS = new Set<ByokProvider>([
+  'Kairo Cloud',
   'OpenAI',
   'OpenRouter',
   'Groq',
@@ -67,10 +68,12 @@ export function loadStoredByokConfig(
     };
   }
 
+  // With no stored key the hosted Cloudflare model is the only provider that can answer,
+  // so it is the default rather than a provider that would immediately demand a token.
   const fallbackProvider = sessionProvider || localProvider;
   return {
     provider:
-      fallbackProvider && VALID_PROVIDERS.has(fallbackProvider) ? fallbackProvider : 'Hugging Face',
+      fallbackProvider && VALID_PROVIDERS.has(fallbackProvider) ? fallbackProvider : 'Kairo Cloud',
     apiKey: '',
     remember: false,
   };
@@ -805,9 +808,11 @@ export class WorkspaceController {
   }
 
   private updateApiKeyStatus(): void {
+    // Kairo Cloud needs no key, so the status dot must not read "disconnected" for it.
+    const keyless = this.apiProvider === 'Local Ollama' || this.apiProvider === 'Kairo Cloud';
     document
       .getElementById('api-status-dot')
-      ?.classList.toggle('connected', Boolean(this.apiKey) || this.apiProvider === 'Local Ollama');
+      ?.classList.toggle('connected', Boolean(this.apiKey) || keyless);
   }
 
   private syncCustomizerControls(): void {

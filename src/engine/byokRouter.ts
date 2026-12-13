@@ -164,6 +164,30 @@ async function callProvider(
   apiKey: string,
   sourceDigest: string
 ): Promise<{ rawText: string; notice: string; degraded?: boolean }> {
+  if (provider === 'Kairo Cloud') {
+    // Keyless by design: the deployed Worker holds the Cloudflare AI binding, so a visitor
+    // with no token still gets a real model instead of an error.
+    const res = await postJson(
+      '/api/extract',
+      {
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: buildUserPrompt(sourceDigest, true) },
+        ],
+      },
+      {}
+    );
+    if (!res.ok) {
+      throw new Error(`Kairo Cloud HTTP ${res.status}`);
+    }
+    const payload = res.data as { text?: unknown } | null;
+    const text = typeof payload?.text === 'string' ? payload.text : '';
+    if (!text.trim()) {
+      throw new Error('Kairo Cloud returned no text');
+    }
+    return { rawText: text, notice: 'Extracted via Kairo Cloud (hosted Qwen2.5-Coder-32B)' };
+  }
+
   if (provider === 'Adaption') {
     const adaptionUrl =
       typeof window !== 'undefined' && /^https?:$/i.test(window.location.protocol)
@@ -409,7 +433,8 @@ export async function extractArchitectureWithByok(params: {
 }): Promise<ByokExtractionResult> {
   const { tab, codeText, githubUrl, provider, apiKey, onStatus } = params;
 
-  if (provider !== 'Local Ollama' && !apiKey.trim()) {
+  const needsKey = provider !== 'Local Ollama' && provider !== 'Kairo Cloud';
+  if (needsKey && !apiKey.trim()) {
     throw new Error('Missing API Key. Configure BYOK settings or use Offline Fast Parse.');
   }
 

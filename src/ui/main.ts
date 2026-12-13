@@ -72,7 +72,7 @@ controller.setActionHandlers({
       return;
     }
 
-    if (provider !== 'Local Ollama' && !apiKey.trim()) {
+    if (provider !== 'Local Ollama' && provider !== 'Kairo Cloud' && !apiKey.trim()) {
       controller.showToast(
         'Enter your BYOK API key first, or close this dialog and click Offline Fast Parse.',
         'error'

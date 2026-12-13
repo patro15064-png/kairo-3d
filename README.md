@@ -28,6 +28,7 @@ The UI offers these paths:
 
 | Provider | Model or runtime | API key |
 | --- | --- | --- |
+| Kairo Cloud | `@cf/qwen/qwen2.5-coder-32b-instruct` on Cloudflare Workers AI | **No key** |
 | Hugging Face | `WhitePoison/kairo-graph-v1-merged`, unpublished today → `Qwen/Qwen3.5-9B` fallback (ID and endpoint configurable) | Hugging Face token |
 | Adaption | `qwen3.8-27b` | Adaption API key |
 | OpenRouter | `qwen/qwen3.5-9b` | OpenRouter key |
@@ -36,7 +37,11 @@ The UI offers these paths:
 | Local Ollama | `kairo-graph-v1`, then `qwen2.5-coder:3b` | No key |
 | Offline Fast Parse | Local deterministic parser | No key |
 
+**Kairo Cloud** is the default and needs no key, no local runtime and no machine of your own. The deployed Worker holds a Cloudflare Workers AI binding, so `POST /api/extract` runs `@cf/qwen/qwen2.5-coder-32b-instruct` server-side and returns the model text to the app. It is same-origin only, capped at 12,000 characters, and limited to 10 requests per minute per caller, because it spends the account's daily neuron allowance rather than the caller's key. A typical graph comes back in about six seconds.
+
 The Hugging Face provider is the trained-model path, but merging is not enough to make it serve: the fine-tune `WhitePoison/kairo-graph-v1` is a PEFT adapter whose `inferenceProviderMapping` is empty, and the shared router only serves models that have one (`Qwen/Qwen3.5-9B` has four). A merged community repo does not get a mapping either, so today every Hugging Face call runs on the `Qwen/Qwen3.5-9B` fallback and the status notice says so. That result is marked degraded, so the toast is neutral rather than a success.
+
+A fine-tune cannot be served from Hugging Face for free: the adapter itself is only 222 MB, but Docker Spaces now return **402 Payment Required** unless the account has a PRO plan, so a public Space is not an option on a free account. `space/` holds a ready Dockerfile and start script that pin llama.cpp `b13171`, download `Qwen3.5-9B-Q4_K_M.gguf` plus `WhitePoison/kairo-graph-v1-gguf/kairo-lora.gguf` into `/data`, and serve `/v1/chat/completions` on port 7860 — deployable in one command once a PRO plan exists. On CPU hardware a full graph takes minutes, so a GPU endpoint is the practical choice for real traffic.
 
 To serve the fine-tune, put it behind an OpenAI-compatible endpoint (an HF Inference Endpoint, vLLM, or Ollama with a merged GGUF) and fill in **Trained model ID** and **Trained model endpoint** in the BYOK dialog. Both are stored in `localStorage` and applied at runtime, so no rebuild or redeploy is needed. Leave them blank to use `https://router.huggingface.co/v1/chat/completions` and `WhitePoison/kairo-graph-v1-merged`. On a custom endpoint the Qwen retry is skipped, because that server has no reason to host it.
 

@@ -8,6 +8,11 @@
     "binding": "ASSETS",
     "not_found_handling": "single-page-application"
   },
+  // Hosted inference for visitors who bring no API key, so the deployed app can run a
+  // real model without the author's laptop or the visitor's own token.
+  "ai": {
+    "binding": "AI"
+  },
   "observability": {
     "enabled": true,
     "traces": {

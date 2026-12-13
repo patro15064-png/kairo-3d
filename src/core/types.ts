@@ -20,6 +20,7 @@ export type IconKey =
 export type MaterialPresetKey = 'matte-glass' | 'obsidian' | 'crystal' | 'alloy';
 
 export type ByokProvider =
+  | 'Kairo Cloud'
   | 'OpenAI'
   | 'OpenRouter'
   | 'Groq'
