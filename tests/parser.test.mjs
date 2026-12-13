@@ -109,7 +109,7 @@ test('source code: routes, auth, cache, and database are all detected', () => {
     'client',
     'api_handler',
     'auth_service',
-    'upstream_api',
+    'upstream_1',
     'redis_cache',
     'database',
   ]);
@@ -117,7 +117,7 @@ test('source code: routes, auth, cache, and database are all detected', () => {
   assert.ok(hasEdge(graph, 'api_handler', 'auth_service'));
   assert.ok(hasEdge(graph, 'api_handler', 'redis_cache'));
   assert.ok(hasEdge(graph, 'api_handler', 'database'));
-  assert.ok(hasEdge(graph, 'api_handler', 'upstream_api'));
+  assert.ok(hasEdge(graph, 'api_handler', 'upstream_1'));
 });
 
 test('kairo json: an explicit graph is preserved as written', () => {
@@ -156,28 +156,19 @@ test('plain english still yields a graph', () => {
   assert.ok(graph.edges.length >= 2);
 });
 
-// Known gaps the eval harness surfaced. `todo` records them without freezing the buggy output,
-// and flips to a silent pass once the parser is fixed.
-test(
-  'KNOWN GAP: an absolute URL with a path keeps its host instead of collapsing to "Upstream Service"',
-  { todo: 'outbound regex only captures bare origins, so /v1/charges-style paths fall through' },
-  () => {
-    const graph = parseInputOffline(byId('express-source').input);
-    assert.ok(
-      graph.nodes.some((n) => n.label.includes('stripe')),
-      'expected a node labelled with the api.stripe.com host'
-    );
-  }
-);
+// Regression tests for gaps the eval harness surfaced.
+test('an absolute URL with a path keeps its host instead of collapsing to "Upstream Service"', () => {
+  const graph = parseInputOffline(byId('express-source').input);
+  assert.ok(
+    graph.nodes.some((n) => n.label.includes('stripe')),
+    'expected a node labelled with the api.stripe.com host'
+  );
+});
 
-test(
-  'KNOWN GAP: prose that merely mentions Kafka is not treated as source code',
-  { todo: 'the code-signal regex matches a bare "kafka" token' },
-  () => {
-    const graph = parseInputOffline(byId('plain-english').input);
-    assert.ok(
-      graph.nodes.some((n) => /postgres/i.test(`${n.id} ${n.label}`)),
-      'expected the Postgres database from the sentence to be present'
-    );
-  }
-);
+test('prose that merely mentions Kafka is not treated as source code', () => {
+  const graph = parseInputOffline(byId('plain-english').input);
+  assert.ok(
+    graph.nodes.some((n) => /postgres/i.test(`${n.id} ${n.label}`)),
+    'expected the Postgres database from the sentence to be present'
+  );
+});

@@ -688,7 +688,7 @@ function tryParseDockerCompose(text: string): SafeExecutionGraph | null {
 
 function tryParseSourceCode(text: string): SafeExecutionGraph | null {
   const hasCodeSignals =
-    /(app\.(get|post|put|delete)|router\.(get|post|put|delete)|@app\.(get|post|route)|@router\.|APIRouter|urlpatterns|http\.HandleFunc|(?:gin|echo|fiber|chi)\.|@RestController|@RequestMapping|@(?:Get|Post|Put|Delete)Mapping|RestTemplate|WebClient|FeignClient|RedisTemplate|KafkaTemplate|JdbcTemplate|JpaRepository|axum::Router|actix_web|#\[(?:get|post|put|delete)|reqwest::|sqlx::|tokio_postgres|fetch\(|axios\.|httpx\.|requests\.|redis\.|kafka|prisma\.|db\.query|CREATE\s+TABLE|SELECT\s+|INSERT\s+|sqlalchemy|Pool\()/i.test(
+    /(app\.(get|post|put|delete)|router\.(get|post|put|delete)|@app\.(get|post|route)|@router\.|APIRouter|urlpatterns|http\.HandleFunc|(?:gin|echo|fiber|chi)\.|@RestController|@RequestMapping|@(?:Get|Post|Put|Delete)Mapping|RestTemplate|WebClient|FeignClient|RedisTemplate|KafkaTemplate|JdbcTemplate|JpaRepository|axum::Router|actix_web|#\[(?:get|post|put|delete)|reqwest::|sqlx::|tokio_postgres|fetch\(|axios\.|httpx\.|requests\.|redis\.|kafka(?:js|Template|Client|Producer|Consumer|Listener|Adapter|\.)|prisma\.|db\.query|CREATE\s+TABLE|SELECT\s+|INSERT\s+|sqlalchemy|Pool\()/i.test(
       text
     );
   if (!hasCodeSignals) return null;
@@ -726,12 +726,17 @@ function tryParseSourceCode(text: string): SafeExecutionGraph | null {
 
   const outboundMatches = Array.from(
     text.matchAll(
-      /(?:fetch|axios\.(?:get|post|put|delete)|httpx\.(?:get|post)|requests\.(?:get|post)|http\.(?:Get|Post)|reqwest::(?:get|Client)|restTemplate\.(?:getForObject|postForObject))\s*\(\s*['"`](https?:\/\/[^'"`/]+|\/[^'"`]+)['"`]/gi
+      /(?:fetch|axios\.(?:get|post|put|delete)|httpx\.(?:get|post)|requests\.(?:get|post)|http\.(?:Get|Post)|reqwest::(?:get|Client)|restTemplate\.(?:getForObject|postForObject))\s*\(\s*['"`](https?:\/\/[^'"`\s]+|\/[^'"`\s]+)['"`]/gi
     )
   );
   if (outboundMatches.length > 0) {
     outboundMatches.slice(0, 3).forEach((m, idx) => {
-      const target = m[1].replace(/^https?:\/\//, '');
+      // A full URL keeps only its host: `https://api.stripe.com/v1/charges` labels the node
+      // `api.stripe.com`. Matching the whole path first is what lets a URL with a path be seen
+      // at all; path-only targets such as `/v1/charges` stay verbatim.
+      const target = /^https?:\/\//i.test(m[1])
+        ? m[1].replace(/^https?:\/\//i, '').split(/[/?#]/)[0]
+        : m[1];
       const extNode = addUnique(makeNode(`upstream_${idx + 1}`, target, 'REST', { typeHint: 'External API' }));
       addEdge(apiNode.id, extNode.id, 'HTTPS');
     });
