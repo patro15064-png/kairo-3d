@@ -10,11 +10,15 @@ import { EVAL_CASES, scoreGraph, summarize, formatReport } from '../fixtures.mjs
 //   KAIRO_EVAL_PROVIDER              default "Hugging Face"
 //   KAIRO_EVAL_MIN_PASS              default 0.6, the absolute bar the model must clear
 //   KAIRO_EXPECT_TRAINED=1           fail if the trained model was not the one that answered
+//   KAIRO_EVAL_ENDPOINT              score a self-hosted endpoint (e.g. llama-server) instead
+//   KAIRO_EVAL_MODEL                 model id to request from that endpoint
 
 const API_KEY = (process.env.KAIRO_EVAL_KEY ?? '').trim();
 const PROVIDER = process.env.KAIRO_EVAL_PROVIDER ?? 'Hugging Face';
 const MIN_PASS = Number(process.env.KAIRO_EVAL_MIN_PASS ?? '0.6');
 const EXPECT_TRAINED = process.env.KAIRO_EXPECT_TRAINED === '1';
+const ENDPOINT = (process.env.KAIRO_EVAL_ENDPOINT ?? '').trim();
+const MODEL_ID = (process.env.KAIRO_EVAL_MODEL ?? '').trim();
 
 const modules = API_KEY
   ? await loadModules(['/src/engine/byokRouter.ts', '/src/engine/localCodeParser.ts'])
@@ -30,6 +34,12 @@ test('trained Kairo model is not worse than the offline parser', async (t) => {
 
   const router = modules['/src/engine/byokRouter.ts'];
   const parser = modules['/src/engine/localCodeParser.ts'];
+
+  // Without this the eval could only ever score the HF router, which cannot serve a fine-tune,
+  // so a self-hosted llama-server / vLLM endpoint could never be measured.
+  if (ENDPOINT || MODEL_ID) {
+    router.configureTrainedModel({ endpointUrl: ENDPOINT, modelId: MODEL_ID });
+  }
 
   const baseline = [];
   const model = [];

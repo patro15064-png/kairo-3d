@@ -99,6 +99,15 @@ test('a non-http endpoint is refused and the default router kept', () => {
   assert.equal(applied.endpointUrl, 'https://router.huggingface.co/v1/chat/completions');
 });
 
+test('a self-hosted endpoint gets a timeout long enough for CPU generation', () => {
+  // A quantized 9B on CPU emits roughly 6 tokens/second, so a ~480-token graph needs ~80s.
+  // The 22s default aborted every local call and silently degraded to the offline parser.
+  assert.ok(
+    router.CUSTOM_ENDPOINT_TIMEOUT_MS >= 180000,
+    `custom-endpoint timeout is ${router.CUSTOM_ENDPOINT_TIMEOUT_MS}ms, too short for local inference`
+  );
+});
+
 test('an unreachable trained model degrades to Qwen and is flagged, never scored as a pass', async () => {
   resetProvider(async (_url, init) => {
     const body = JSON.parse(init.body);

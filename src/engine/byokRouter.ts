@@ -54,8 +54,7 @@ Input: PaymentError at chargeCard (payment.ts:88) -> Bank API
 Output: {"name":"Payment Checkout","bottleneckHint":"External Bank API call lacks timeout.","nodes":[{"id":"payment_svc","label":"Payment Service","type":"Microservice","glass":"SoftCoral","icon":"card","protocol":"gRPC","baseLatency":18},{"id":"bank_api","label":"Bank API","type":"External API","glass":"SoftButter","icon":"bank","protocol":"HTTPS","baseLatency":150}],"edges":[{"from":"payment_svc","to":"bank_api","protocol":"HTTPS"}]}`;
 
 const DEFAULT_TRAINED_MODEL = 'WhitePoison/kairo-graph-v1-merged';
-const DEFAULT_TRAINED_ENDPOINT = 'https://router.huggingface.co/v1/chat/completions';
-const HF_WARM_FALLBACK_MODEL = 'Qwen/Qwen3.5-9B';
+const DEFAULT_TRAINED_ENDPOINT = 'https://router.huggingface.co/v1/chat/completions';const HF_WARM_FALLBACK_MODEL = 'Qwen/Qwen3.5-9B';
 const ADAPTION_MODEL = 'qwen3.8-27b';
 
 export interface TrainedModelConfig {
@@ -88,6 +87,8 @@ export function configureTrainedModel(next: Partial<TrainedModelConfig> = {}): T
   };
   return { ...trainedModel };
 }
+
+export const CUSTOM_ENDPOINT_TIMEOUT_MS = 300000;
 
 function buildUserPrompt(sourceDigest: string, includeFewShot = false): string {
   const safeDigest = redactSecrets(sourceDigest).slice(0, 4000);
@@ -233,7 +234,11 @@ async function callProvider(
         temperature: 0.1,
         max_tokens: 1800,
       },
-      { Authorization: `Bearer ${apiKey}` }
+      { Authorization: `Bearer ${apiKey}` },
+      // A self-hosted endpoint may be a quantized 9B running on CPU, where 1800 tokens takes
+      // minutes; the 22s default would abort every single call and silently degrade to the
+      // offline parser. The shared router answers in seconds, so it keeps the short timeout.
+      isSharedRouter ? undefined : CUSTOM_ENDPOINT_TIMEOUT_MS
     );
 
     if (primary.ok) {
