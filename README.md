@@ -59,9 +59,12 @@ The development server runs at `http://127.0.0.1:5173`.
 Useful commands:
 
 ```bash
-npm run build       # TypeScript check + Vite production build
-npm run preview     # Preview the production build
-npm run deploy:cf   # Build and deploy with Wrangler
+npm run build        # TypeScript check + Vite production build
+npm run preview      # Preview the production build
+npm run deploy:cf    # Build and deploy with Wrangler
+npm test             # Test suite (offline, no API key needed)
+npm run eval:baseline # Show what the local parser extracts from each eval case
+npm run eval:model   # Score a live provider against the same eval cases
 ```
 
 ## Use the app
@@ -110,12 +113,33 @@ main_page.html
 - Offline parsing remains available when a provider fails.
 - API keys are never written by the Worker or persisted by the app unless the user explicitly chooses **Remember in this browser**.
 
+## Tests
+
+```bash
+npm test               # full suite, offline, no key required
+npm run eval:baseline  # what the local parser extracts from each eval case
+npm run eval:model     # score a live provider against the same eval cases
+```
+
+The suite runs on Node's built-in test runner and loads the real TypeScript modules through Vite's SSR loader, so there is no second test framework to keep in sync with Vite 8. It covers the offline parser, the security helpers, share/export encoding, and the Worker relay.
+
+`tests/fixtures.mjs` holds ten held-out extraction cases — Docker Compose, stack trace, Mermaid, Prisma, wrangler, Express source, plain English, `.kairo.json`, repo digest, and embedded credentials — plus the scorer that grades a graph on node coverage, directed edges (double weight), graph shape, and secret leakage.
+
+`npm run eval:baseline` scores the deterministic parser against those cases; it currently averages **88.8%**, with `plain-english` the weak spot because prose that mentions `kafka` is classified as source code. `npm run eval:model` runs the same measurement against a live provider:
+
+```bash
+KAIRO_EVAL_KEY=hf_... npm run eval:model
+```
+
+It skips when no key is set, so `npm test` stays hermetic. It prints the parser score beside the model score and fails when the model scores below `KAIRO_EVAL_MIN_PASS` (default `0.6`) or below the parser. `KAIRO_EVAL_PROVIDER` selects the provider (default `Hugging Face`), and `KAIRO_EXPECT_TRAINED=1` fails the run if any case fell back to the offline parser instead of using the trained model.
+
 ## Verification
 
 The current source was checked with:
 
 ```bash
-npm.cmd run build
+npm run build
+npm test
 ```
 
-The build runs `tsc --noEmit` and the Vite production build. The local development server was also checked at `http://127.0.0.1:5173/main_page.html`.
+The build runs `tsc --noEmit` and the Vite production build. The test suite passes, with two `todo` entries recording known parser gaps. The local development server was also checked at `http://127.0.0.1:5173/main_page.html`.
